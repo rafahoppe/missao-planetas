@@ -1,5 +1,7 @@
-/* Deixa o jogo funcionar sem internet: tenta a rede primeiro e, se falhar, usa a cópia guardada. */
-var CACHE = 'jogos-do-arthur-v8';
+/* Deixa o jogo funcionar sem internet: tenta a rede primeiro e, se falhar, usa a cópia guardada.
+   A busca na rede ignora a cópia que o navegador guarda por alguns minutos (cache: 'no-cache'),
+   para o celular pegar a versão nova assim que ela é publicada. */
+var CACHE = 'jogos-do-arthur-v9';
 var FILES = [
   './', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png',
   'planetas/', 'planetas/index.html', 'planetas/css/style.css',
@@ -10,7 +12,7 @@ var FILES = [
 ];
 
 self.addEventListener('install', function (e) {
-  e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(FILES); }).then(function () { return self.skipWaiting(); }));
+  e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(FILES.map(function (f) { return new Request(f, { cache: 'reload' }); })); }).then(function () { return self.skipWaiting(); }));
 });
 
 self.addEventListener('activate', function (e) {
@@ -21,8 +23,9 @@ self.addEventListener('activate', function (e) {
 
 self.addEventListener('fetch', function (e) {
   if (e.request.method !== 'GET') return;
+  var sameOrigin = e.request.url.indexOf(self.location.origin + '/') === 0;
   e.respondWith(
-    fetch(e.request).then(function (res) {
+    (sameOrigin ? fetch(e.request.url, { cache: 'no-cache' }) : fetch(e.request)).then(function (res) {
       if (res && res.ok) {
         var copy = res.clone();
         caches.open(CACHE).then(function (c) { c.put(e.request, copy); });
