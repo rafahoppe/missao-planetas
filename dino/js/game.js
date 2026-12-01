@@ -1,4 +1,4 @@
-/* Volta ao Ninho — fase 1. O filhote corre sozinho; tocar na tela faz pular
+/* Volta ao Ninho. O filhote corre sozinho; tocar na tela faz pular
    (segurar o dedo = pulo mais alto). Não existe "perder": cair no riacho só volta um pouco. */
 'use strict';
 (() => {
@@ -8,7 +8,6 @@
   // ---- Ajustes do jogo ----
   const VH = 360;            // altura da tela em unidades de jogo
   const GY = 290;            // altura do chão
-  const SPEED = 130;         // corrida (unidades por segundo)
   const GRAV = 1700;
   const JUMP = 600;          // impulso do pulo
   const MIN_HOLD = 0.12;     // tempo mínimo de subida, mesmo com toque bem curto
@@ -17,6 +16,16 @@
   const DINO_SCALE = 0.6;
   const NUMBERS = ['um', 'dois', 'três', 'quatro', 'cinco', 'seis', 'sete', 'oito', 'nove', 'dez',
     'onze', 'doze', 'treze', 'catorze', 'quinze', 'dezesseis', 'dezessete', 'dezoito', 'dezenove', 'vinte'];
+
+  // ---- Cenários ----
+  const THEMES = {
+    floresta: { sky: '#DCE8E2', sun: '#F3EFD9', mount: '#C3D4CE', far: '#8FAC9C', near: '#557A5F', water: '#3F6F7A', wave: '#7FA9B0',
+      dirt: '#54402D', grass: '#5E7B3A', stone: '#6A5642', rock: '#8A8378', rockDark: '#6F695F', fernBack: '#3F6B3A', fernFront: '#2F4A2A', button: '#3F6B3A' },
+    pantano: { sky: '#EFE0C8', sun: '#F6C98F', mount: '#D6C3AA', far: '#A9A27E', near: '#6C6F47', water: '#4E6B58', wave: '#8FAE96',
+      dirt: '#4A3D2B', grass: '#6F7A35', stone: '#5F503C', rock: '#8C8272', rockDark: '#6E6557', fernBack: '#566B2E', fernFront: '#39431F', button: '#6C6F47' },
+    costa: { sky: '#B7C3DA', sun: '#F4F1E4', mount: '#93A1BF', far: '#66789A', near: '#3F4F6B', water: '#2C4A6B', wave: '#6F8FB3',
+      dirt: '#3C3842', grass: '#4B6A5A', stone: '#55505E', rock: '#7F7C8A', rockDark: '#5F5C6B', fernBack: '#3A5A4E', fernFront: '#24343A', button: '#3F4F6B' }
+  };
 
   let VW = 640, scale = 1;
   function resize() {
@@ -29,26 +38,42 @@
   window.addEventListener('resize', resize);
   resize();
 
-  // ---- Superfícies onde dá para pisar ----
-  const surfaces = [];
-  Level.ground.forEach(g => surfaces.push({ x0: g[0], x1: g[1], y: GY, ground: true }));
-  Level.logs.forEach(l => surfaces.push({ x0: l.x, x1: l.x + l.w, y: GY - l.up }));
-  Level.rocks.forEach(r => surfaces.push({ x0: r.x, x1: r.x + r.w, y: GY - r.h }));
+  // ---- Progresso salvo no aparelho (a tela inicial lê as estrelas daqui) ----
+  const SAVE_KEY = 'volta-ao-ninho-v1';
+  let save = { stars: [] };
+  try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s && s.stars) save = s; } catch (e) { /* começa do zero */ }
+  function saveStars(level, stars) {
+    save.stars[level] = Math.max(save.stars[level] || 0, stars);
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* armazenamento indisponível */ }
+  }
+  const unlocked = i => i === 0 || (save.stars[i - 1] || 0) > 0;
+  function nextToPlay() { let i = 0; while (i < Levels.length - 1 && (save.stars[i] || 0) > 0) i++; return i; }
 
-  let S;
-  function reset(mode) {
+  // ---- Fase atual ----
+  let L, T, surfaces, S;
+  function loadLevel(i) {
+    L = Levels[i]; T = THEMES[L.theme];
+    surfaces = []; // onde dá para pisar
+    L.ground.forEach(g => surfaces.push({ x0: g[0], x1: g[1], y: GY, ground: true }));
+    L.logs.forEach(l => surfaces.push({ x0: l.x, x1: l.x + l.w, y: GY - l.up }));
+    L.rocks.forEach(r => surfaces.push({ x0: r.x, x1: r.x + r.w, y: GY - r.h }));
+  }
+  function reset(mode, lv) {
+    if (lv == null) lv = S ? S.lv : nextToPlay();
+    loadLevel(lv);
     const items = [];
-    Level.eggs.forEach(e => items.push({ kind: 'egg', x: e[0], y: GY - e[1], got: false }));
-    Level.bones.forEach((b, i) => items.push({ kind: 'bone', i: i, x: b[0], y: GY - b[1], got: false }));
+    L.eggs.forEach(e => items.push({ kind: 'egg', x: e[0], y: GY - e[1], got: false }));
+    L.bones.forEach((b, i) => items.push({ kind: 'bone', i: i, x: b[0], y: GY - b[1], got: false }));
     S = {
-      mode: mode || 'title', paused: false, t: 0,
+      mode: mode, lv: lv, paused: false, t: 0,
       x: 80, y: GY, vy: 0, onGround: true, sup: surfaces[0], coyote: 0, buffer: 0, holding: false,
-      jumped: false, jumpT: 0, blocked: false, respawn: 0, blink: 0, safeX: 80, phase: 0,
+      jumped: false, jumpT: 0, blocked: false, respawn: 0, blink: 0, hitCool: 0, safeX: 80, phase: 0,
       eggs: 0, bones: [false, false, false], items: items, fx: [],
+      bugs: L.bugs.map((b, i) => ({ x0: b.x0, x1: b.x1, x: b.x0, dir: 1, ph: i * 1.7 })),
       camX: 0, shown: 0, countTimer: 0, stars: 0, doneT: 0
     };
   }
-  reset('title');
+  reset('map');
 
   // ---- Som ----
   let ac = null;
@@ -69,12 +94,13 @@
     o.start(t0); o.stop(t0 + dur + 0.02);
   }
   const sfx = {
+    tap: () => tone(520, 0.08, 'triangle', 0.08),
     jump: () => tone(320, 0.16, 'sine', 0.1, 1.9),
     egg: () => { tone(880, 0.1, 'triangle', 0.12); tone(1320, 0.14, 'triangle', 0.1, 0, 0.07); },
     bone: () => { tone(660, 0.12, 'triangle', 0.12); tone(880, 0.12, 'triangle', 0.12, 0, 0.1); tone(1320, 0.22, 'triangle', 0.12, 0, 0.2); },
     splash: () => tone(240, 0.3, 'sine', 0.14, 0.35),
     bump: () => tone(140, 0.08, 'square', 0.05),
-    count: n => tone(440 + n * 40, 0.14, 'triangle', 0.1),
+    count: n => tone(440 + n * 30, 0.14, 'triangle', 0.1),
     win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.22, 'triangle', 0.12, 0, i * 0.13))
   };
   function say(word) {
@@ -87,44 +113,52 @@
     } catch (e) { /* sem voz neste aparelho: segue só com o som */ }
   }
 
-  // ---- Progresso salvo no aparelho (a tela inicial lê as estrelas daqui) ----
-  const SAVE_KEY = 'volta-ao-ninho-v1';
-  function saveStars(level, stars) {
-    try {
-      const s = JSON.parse(localStorage.getItem(SAVE_KEY)) || { stars: [] };
-      s.stars[level] = Math.max(s.stars[level] || 0, stars);
-      localStorage.setItem(SAVE_KEY, JSON.stringify(s));
-    } catch (e) { /* armazenamento indisponível */ }
-  }
-
-  // ---- Botão de casa: volta para a tela inicial (aparece com o jogo parado) ----
-  const HOME_X = 46, HOME_Y = VH - 46;
-  function homeVisible() { return S.mode === 'title' || S.paused || (S.mode === 'done' && S.doneT > 1); }
-  function drawHome() {
-    ctx.fillStyle = '#F4EFD8'; ctx.beginPath(); ctx.arc(HOME_X, HOME_Y, 26, 0, 7); ctx.fill();
-    ctx.strokeStyle = '#3F6B3A'; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    ctx.beginPath();
-    ctx.moveTo(HOME_X - 14, HOME_Y - 1); ctx.lineTo(HOME_X, HOME_Y - 14); ctx.lineTo(HOME_X + 14, HOME_Y - 1);
-    ctx.moveTo(HOME_X - 9, HOME_Y - 3); ctx.lineTo(HOME_X - 9, HOME_Y + 12); ctx.lineTo(HOME_X + 9, HOME_Y + 12); ctx.lineTo(HOME_X + 9, HOME_Y - 3);
-    ctx.stroke();
+  // ---- Botões desenhados na tela ----
+  const hit = (b, px, py) => Math.hypot(px - b.x, py - b.y) < b.r + 10;
+  const cornerBtn = () => ({ x: 46, y: VH - 46, r: 26 });                 // casa (no mapa) ou mapa (na pausa)
+  const pauseBtn = () => ({ x: VW - 36, y: 33, r: 19 });
+  const doneBtns = () => ({
+    map: { x: VW / 2 - 84, y: VH - 34, r: 24 },
+    replay: { x: VW / 2, y: VH - 34, r: 24 },
+    next: { x: VW / 2 + 84, y: VH - 34, r: 24 }
+  });
+  function levelBtn(i) {
+    const row = Math.floor(i / 6), col = i % 6;
+    const inRow = row === 0 ? Math.min(6, Levels.length) : Levels.length - 6;
+    return { x: VW * (col + 0.5 + (6 - inRow) / 2) / 6, y: row === 0 ? 112 : 214, r: 30 };
   }
 
   // ---- Controles ----
   function press(px, py) {
     initAudio();
-    if (homeVisible() && Math.hypot(px - HOME_X, py - HOME_Y) < 36) { location.href = '../'; return; }
-    if (S.mode === 'title') { S.mode = 'play'; return; }
-    if (S.mode === 'done') { if (S.doneT > 1) reset('play'); return; }
+    if (S.mode === 'map') {
+      if (hit(cornerBtn(), px, py)) { location.href = '../'; return; }
+      for (let i = 0; i < Levels.length; i++) {
+        if (hit(levelBtn(i), px, py)) { if (unlocked(i)) { sfx.tap(); reset('play', i); } else sfx.bump(); return; }
+      }
+      return;
+    }
+    if (S.mode === 'done') {
+      if (S.doneT <= 1) return;
+      const b = doneBtns();
+      if (hit(b.map, px, py)) { sfx.tap(); reset('map'); }
+      else if (hit(b.replay, px, py)) { sfx.tap(); reset('play', S.lv); }
+      else if (S.lv < Levels.length - 1 && hit(b.next, px, py)) { sfx.tap(); reset('play', S.lv + 1); }
+      return;
+    }
     if (S.mode !== 'play') return;
-    if (S.paused) { S.paused = false; return; }
-    if (px > VW - 72 && py < 68) { S.paused = true; return; }
+    if (S.paused) {
+      if (hit(cornerBtn(), px, py)) { sfx.tap(); reset('map'); } else S.paused = false;
+      return;
+    }
+    if (hit(pauseBtn(), px, py)) { S.paused = true; return; }
     S.holding = true; S.buffer = 0.14;
   }
   function release() { S.holding = false; }
   cv.addEventListener('pointerdown', e => { e.preventDefault(); press(e.clientX / window.innerWidth * VW, e.clientY / window.innerHeight * VH); });
   window.addEventListener('pointerup', release);
   window.addEventListener('pointercancel', release);
-  window.addEventListener('keydown', e => { if ((e.code === 'Space' || e.code === 'ArrowUp') && !e.repeat) { e.preventDefault(); press(0, VH); } });
+  window.addEventListener('keydown', e => { if ((e.code === 'Space' || e.code === 'ArrowUp') && !e.repeat && S.mode === 'play') { e.preventDefault(); press(VW / 2, VH / 2); } });
   window.addEventListener('keyup', e => { if (e.code === 'Space' || e.code === 'ArrowUp') release(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden && S.mode === 'play') S.paused = true; });
 
@@ -141,18 +175,26 @@
   function update(dt) {
     S.fx.forEach(p => { p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 500 * dt; });
     S.fx = S.fx.filter(p => p.life > 0);
-    if (S.mode === 'title' || S.paused) return;
+    if (S.mode === 'map') { S.t += dt; S.camX = (S.t * 14) % 1500; return; }
+    if (S.paused) return;
     S.t += dt;
 
     let camTarget = S.x - VW * 0.28;
-    if (S.mode === 'count' || S.mode === 'done') camTarget = Level.nestX + 40 - VW * 0.5;
-    camTarget = Math.max(0, Math.min(Level.end - VW, camTarget));
+    if (S.mode === 'count' || S.mode === 'done') camTarget = L.nestX + 40 - VW * 0.5;
+    camTarget = Math.max(0, Math.min(L.end - VW, camTarget));
     S.camX += (camTarget - S.camX) * Math.min(1, dt * 6);
 
     if (S.mode === 'count') { updateCount(dt); return; }
     if (S.mode === 'done') { S.doneT += dt; return; }
 
+    // bichinhos andando de um lado para o outro
+    for (const b of S.bugs) {
+      const k = 0.5 + 0.5 * Math.sin(S.t * 0.9 + b.ph), nx = b.x0 + (b.x1 - b.x0) * k;
+      b.dir = nx >= b.x ? 1 : -1; b.x = nx;
+    }
+
     if (S.blink > 0) S.blink -= dt;
+    if (S.hitCool > 0) S.hitCool -= dt;
     if (S.respawn > 0) {
       S.respawn -= dt;
       if (S.respawn <= 0) {
@@ -165,12 +207,12 @@
     S.phase += dt * 14;
 
     // corrida para a frente, parando em pedras
-    let nx = S.x + SPEED * dt;
+    let nx = S.x + L.speed * dt;
     const wasBlocked = S.blocked;
     S.blocked = false;
     if (S.y > GY + 2) nx = S.x; // caindo no riacho
     else {
-      for (const r of Level.rocks) {
+      for (const r of L.rocks) {
         if (S.y > GY - r.h + 3 && S.x < r.x && nx + HB_W / 2 > r.x) { nx = r.x - HB_W / 2; S.blocked = true; }
       }
     }
@@ -203,6 +245,19 @@
       return;
     }
 
+    // encostar num bichinho empurra o filhote para trás (sem perder nada)
+    if (S.hitCool <= 0) {
+      for (const b of S.bugs) {
+        if (Math.abs(b.x - S.x) < 24 && S.y > GY - 20) {
+          const floor = S.onGround && S.sup.ground ? S.sup.x0 + 20 : -1e9;
+          S.x = Math.max(floor, S.x - 90);
+          S.blink = 0.8; S.hitCool = 0.5; S.hits = (S.hits || 0) + 1;
+          sfx.bump(); burst(b.x, GY - 14, '#F4EFD8', 6);
+          break;
+        }
+      }
+    }
+
     // pegar ovos e ossos
     const cy = S.y - HB_H / 2;
     for (const it of S.items) {
@@ -214,7 +269,7 @@
       }
     }
 
-    if (S.onGround && S.x >= Level.nestX - 90) { S.mode = 'count'; S.countTimer = 0.9; S.shown = 0; }
+    if (S.onGround && S.x >= L.nestX - 90) { S.mode = 'count'; S.countTimer = 0.9; S.shown = 0; }
   }
 
   function updateCount(dt) {
@@ -226,11 +281,11 @@
       say(NUMBERS[S.shown - 1] || String(S.shown));
       S.countTimer = S.shown === S.eggs ? 1.1 : 0.62;
     } else {
-      S.stars = 1 + (S.eggs >= Level.target ? 1 : 0) + (S.bones.every(Boolean) ? 1 : 0);
+      S.stars = 1 + (S.eggs >= L.target ? 1 : 0) + (S.bones.every(Boolean) ? 1 : 0);
       S.mode = 'done'; S.doneT = 0;
-      saveStars(0, S.stars);
+      saveStars(S.lv, S.stars);
       sfx.win();
-      burst(Level.nestX, GY - 60, '#FFD76A', 24);
+      burst(L.nestX, GY - 60, '#FFD76A', 24);
     }
   }
 
@@ -258,8 +313,8 @@
     for (let i = Math.floor((off - 80) / spacing); i <= Math.ceil((off + VW + 80) / spacing); i++) {
       if (rnd(i * 5 + seed) < 0.3) continue;
       const wx = i * spacing + rnd(i + seed) * spacing * 0.7;
-      if (par !== 1 && Math.abs(wx - off - (Level.nestX - S.camX)) < 120) continue; // não tapar o ninho
-      if (par === 1 && !Level.ground.some(g => wx > g[0] + 25 && wx < g[1] - 25)) continue; // nada de planta em cima do riacho
+      if (par !== 1 && Math.abs(wx - off - (L.nestX - S.camX)) < 120) continue; // não tapar o ninho
+      if (par === 1 && !L.ground.some(g => wx > g[0] + 25 && wx < g[1] - 25)) continue; // nada de planta em cima do riacho
       Art.drawFern(ctx, wx - off, baseY, w * (0.8 + rnd(i * 7 + seed) * 0.5), color);
     }
   }
@@ -270,31 +325,34 @@
     ctx.arc(x + w - h / 2, y + h / 2, h / 2, Math.PI * 1.5, Math.PI / 2);
     ctx.closePath(); ctx.fill();
   }
+  function disc(b, color, grow) {
+    ctx.fillStyle = color; ctx.beginPath(); ctx.arc(b.x, b.y, b.r + (grow || 0), 0, 7); ctx.fill();
+  }
 
   function drawBackground() {
-    ctx.fillStyle = '#DCE8E2'; ctx.fillRect(0, 0, VW, VH);
-    ctx.fillStyle = '#F3EFD9'; ctx.beginPath(); ctx.arc(VW * 0.78, 84, 46, 0, 7); ctx.fill();
+    ctx.fillStyle = T.sky; ctx.fillRect(0, 0, VW, VH);
+    ctx.fillStyle = T.sun; ctx.beginPath(); ctx.arc(VW * 0.78, 84, 46, 0, 7); ctx.fill();
     // montanhas ao longe
     const off = (S.camX * 0.06) % 680;
-    ctx.fillStyle = '#C3D4CE';
+    ctx.fillStyle = T.mount;
     for (let ox = -off; ox < VW; ox += 680) {
       ctx.beginPath(); ctx.moveTo(ox, VH);
       [[0, 228], [90, 148], [150, 188], [250, 114], [290, 126], [400, 208], [520, 168], [680, 228]].forEach(p => ctx.lineTo(ox + p[0], p[1]));
       ctx.lineTo(ox + 680, VH); ctx.closePath(); ctx.fill();
     }
-    pines(0.2, 170, 262, 110, 50, '#8FAC9C', 3);
-    hills(0.2, 252, 8, '#8FAC9C');
-    pines(0.45, 260, 276, 150, 50, '#557A5F', 11);
-    hills(0.45, 268, 6, '#557A5F');
+    pines(0.2, 170, 262, 110, 50, T.far, 3);
+    hills(0.2, 252, 8, T.far);
+    pines(0.45, 260, 276, 150, 50, T.near, 11);
+    hills(0.45, 268, 6, T.near);
   }
 
   function drawWorld() {
     const x0 = S.camX - 40, x1 = S.camX + VW + 40;
     // riacho por baixo de tudo
-    ctx.fillStyle = '#3F6F7A'; ctx.fillRect(x0, GY + 26, VW + 80, VH - GY);
-    ctx.strokeStyle = '#7FA9B0'; ctx.lineWidth = 2; ctx.lineCap = 'round';
-    Level.ground.forEach((g, i) => {
-      const nxt = Level.ground[i + 1]; if (!nxt) return;
+    ctx.fillStyle = T.water; ctx.fillRect(x0, GY + 26, VW + 80, VH - GY);
+    ctx.strokeStyle = T.wave; ctx.lineWidth = 2; ctx.lineCap = 'round';
+    L.ground.forEach((g, i) => {
+      const nxt = L.ground[i + 1]; if (!nxt || nxt[0] < x0 || g[1] > x1) return;
       const w = Math.sin(S.t * 2 + i) * 3;
       ctx.beginPath();
       ctx.moveTo(g[1] + 8 + w, GY + 36); ctx.lineTo(g[1] + 26 + w, GY + 36);
@@ -302,19 +360,20 @@
       ctx.stroke();
     });
     // chão
-    for (const g of Level.ground) {
+    for (const g of L.ground) {
       if (g[1] < x0 || g[0] > x1) continue;
-      ctx.fillStyle = '#54402D'; ctx.fillRect(g[0], GY, g[1] - g[0], VH - GY);
-      ctx.fillStyle = '#5E7B3A'; ctx.fillRect(g[0], GY, g[1] - g[0], 9);
-      ctx.fillStyle = '#6A5642';
-      for (let i = Math.ceil(g[0] / 140); i * 140 < g[1] - 30; i++) {
+      const a = Math.max(g[0], x0), b = Math.min(g[1], x1);
+      ctx.fillStyle = T.dirt; ctx.fillRect(a, GY, b - a, VH - GY);
+      ctx.fillStyle = T.grass; ctx.fillRect(a, GY, b - a, 9);
+      ctx.fillStyle = T.stone;
+      for (let i = Math.ceil(a / 140) - 1; i * 140 < b; i++) {
         const sx = i * 140 + rnd(i) * 60;
-        if (sx < g[0] + 20) continue;
+        if (sx < g[0] + 24 || sx > g[1] - 24) continue;
         ctx.beginPath(); ctx.ellipse(sx, GY + 34 + rnd(i + 9) * 20, 12 + rnd(i + 2) * 10, 6, 0, 0, 7); ctx.fill();
       }
     }
     // troncos
-    for (const l of Level.logs) {
+    for (const l of L.logs) {
       if (l.x + l.w < x0 || l.x > x1) continue;
       const y = GY - l.up;
       ctx.fillStyle = '#6B4E36';
@@ -322,23 +381,25 @@
       ctx.arc(l.x + 9, y + 9, 9, Math.PI / 2, Math.PI * 1.5); ctx.arc(l.x + l.w - 9, y + 9, 9, Math.PI * 1.5, Math.PI / 2);
       ctx.closePath(); ctx.fill();
       ctx.fillStyle = '#A58762'; ctx.beginPath(); ctx.ellipse(l.x + l.w - 4, y + 9, 4, 8, 0, 0, 7); ctx.fill();
-      ctx.strokeStyle = '#5E7B3A'; ctx.lineWidth = 5; ctx.lineCap = 'round';
+      ctx.strokeStyle = T.grass; ctx.lineWidth = 5; ctx.lineCap = 'round';
       ctx.beginPath(); ctx.moveTo(l.x + 4, y + 1); ctx.quadraticCurveTo(l.x + l.w / 2, y - 4, l.x + l.w - 6, y + 1); ctx.stroke();
     }
     // pedras
-    for (const r of Level.rocks) {
+    for (const r of L.rocks) {
       if (r.x + r.w < x0 || r.x > x1) continue;
       const t = GY - r.h;
-      ctx.fillStyle = '#8A8378';
+      ctx.fillStyle = T.rock;
       ctx.beginPath();
       ctx.moveTo(r.x - 3, GY + 2); ctx.lineTo(r.x + 2, t + 8); ctx.quadraticCurveTo(r.x + 6, t, r.x + 14, t);
       ctx.lineTo(r.x + r.w - 8, t); ctx.quadraticCurveTo(r.x + r.w, t + 2, r.x + r.w + 1, t + 12); ctx.lineTo(r.x + r.w + 4, GY + 2);
       ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#6F695F';
+      ctx.fillStyle = T.rockDark;
       ctx.beginPath(); ctx.moveTo(r.x + r.w - 12, t + 4); ctx.lineTo(r.x + r.w, t + 12); ctx.lineTo(r.x + r.w + 4, GY + 2); ctx.lineTo(r.x + r.w - 8, GY + 2); ctx.closePath(); ctx.fill();
     }
 
     drawNest();
+
+    for (const b of S.bugs) if (b.x > x0 && b.x < x1) Art.drawBug(ctx, b.x, GY, b.dir, S.t);
 
     // ovos e ossos
     for (const it of S.items) {
@@ -373,13 +434,13 @@
   }
 
   function drawNest() {
-    const nx = Level.nestX;
+    const nx = L.nestX;
     if (nx + 400 < S.camX || nx - 200 > S.camX + VW) return;
     Art.drawAdult(ctx, nx + 175, GY, 1.5, true);
     ctx.fillStyle = '#A9743A'; ctx.beginPath(); ctx.ellipse(nx, GY - 2, 74, 20, 0, 0, 7); ctx.fill();
     ctx.fillStyle = '#7A5230'; ctx.beginPath(); ctx.ellipse(nx, GY - 7, 62, 13, 0, 0, 7); ctx.fill();
     const counting = S.mode === 'count' || S.mode === 'done';
-    const slots = Math.max(Level.target, counting ? S.shown : 0);
+    const slots = Math.max(L.target, counting ? S.shown : 0);
     for (let k = 0; k < slots; k++) {
       const row = Math.floor(k / 5), col = k % 5;
       const ex = nx - 44 + col * 22 + (row % 2) * 6, ey = GY - 18 - row * 15;
@@ -394,37 +455,83 @@
     if (counting && S.shown > 0) {
       ctx.font = '500 64px system-ui, sans-serif'; ctx.textAlign = 'center';
       ctx.lineWidth = 8; ctx.strokeStyle = '#2E3A33'; ctx.lineJoin = 'round';
-      ctx.strokeText(String(S.shown), nx, GY - 120);
-      ctx.fillStyle = '#F4EFD8'; ctx.fillText(String(S.shown), nx, GY - 120);
+      ctx.strokeText(String(S.shown), nx - 150, GY - 110);
+      ctx.fillStyle = '#F4EFD8'; ctx.fillText(String(S.shown), nx - 150, GY - 110);
     }
     if (S.mode === 'done') Art.drawHeart(ctx, nx + 96, GY - 150 + Math.sin(S.doneT * 3) * 4, 1, '#D9627F');
   }
 
   function drawHud() {
-    pill(16, 14, 108, 38);
+    pill(16, 14, 116, 38);
     Art.drawEgg(ctx, 38, 33, 30);
     ctx.font = '500 19px system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.fillStyle = '#F1EBD8';
-    ctx.fillText(S.eggs + '/' + Level.target, 58, 40);
+    ctx.fillText(S.eggs + '/' + L.target, 58, 40);
     pill(VW / 2 - 60, 14, 120, 38);
     for (let i = 0; i < 3; i++) Art.drawBone(ctx, VW / 2 - 35 + i * 35, 33, 30, S.bones[i] ? 1 : 0.28);
     if (S.mode === 'play') {
-      ctx.fillStyle = 'rgba(31,42,36,0.6)'; ctx.beginPath(); ctx.arc(VW - 36, 33, 19, 0, 7); ctx.fill();
-      ctx.fillStyle = '#F1EBD8'; ctx.fillRect(VW - 43, 25, 5, 16); ctx.fillRect(VW - 34, 25, 5, 16);
+      const b = pauseBtn();
+      disc(b, 'rgba(31,42,36,0.6)');
+      ctx.fillStyle = '#F1EBD8'; ctx.fillRect(b.x - 7, b.y - 8, 5, 16); ctx.fillRect(b.x + 2, b.y - 8, 5, 16);
     }
   }
 
-  function playButton(pulse) {
-    const r = 46 + Math.sin(pulse * 4) * 3;
-    ctx.fillStyle = 'rgba(31,42,36,0.35)'; ctx.fillRect(0, 0, VW, VH);
-    ctx.fillStyle = '#F4EFD8'; ctx.beginPath(); ctx.arc(VW / 2, VH / 2, r, 0, 7); ctx.fill();
-    ctx.fillStyle = '#3F6B3A';
-    ctx.beginPath(); ctx.moveTo(VW / 2 - 14, VH / 2 - 22); ctx.lineTo(VW / 2 + 24, VH / 2); ctx.lineTo(VW / 2 - 14, VH / 2 + 22); ctx.closePath(); ctx.fill();
+  // ---- Ícones dos botões ----
+  function iconPlay(b, color) {
+    const k = b.r / 46;
+    ctx.fillStyle = color;
+    ctx.beginPath(); ctx.moveTo(b.x - 14 * k, b.y - 22 * k); ctx.lineTo(b.x + 24 * k, b.y); ctx.lineTo(b.x - 14 * k, b.y + 22 * k); ctx.closePath(); ctx.fill();
+  }
+  function iconReplay(b, color) {
+    const k = b.r / 34;
+    ctx.strokeStyle = color; ctx.lineWidth = 6 * k; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(b.x, b.y, 15 * k, -0.4, Math.PI * 1.45); ctx.stroke();
+    ctx.fillStyle = color;
+    ctx.beginPath(); ctx.moveTo(b.x + 6 * k, b.y - 22 * k); ctx.lineTo(b.x + 22 * k, b.y - 9 * k); ctx.lineTo(b.x + 5 * k, b.y - 3 * k); ctx.closePath(); ctx.fill();
+  }
+  function iconHome(b, color) {
+    ctx.strokeStyle = color; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(b.x - 14, b.y - 1); ctx.lineTo(b.x, b.y - 14); ctx.lineTo(b.x + 14, b.y - 1);
+    ctx.moveTo(b.x - 9, b.y - 3); ctx.lineTo(b.x - 9, b.y + 12); ctx.lineTo(b.x + 9, b.y + 12); ctx.lineTo(b.x + 9, b.y - 3);
+    ctx.stroke();
+  }
+  function iconMap(b, color) { // seis bolinhas = "todas as fases"
+    ctx.fillStyle = color;
+    for (let r = 0; r < 2; r++) for (let c = 0; c < 3; c++) { ctx.beginPath(); ctx.arc(b.x - 10 + c * 10, b.y - 5 + r * 10, 3.4, 0, 7); ctx.fill(); }
+  }
+  function iconLock(b, color) {
+    ctx.strokeStyle = color; ctx.lineWidth = 3.5; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(b.x, b.y - 4, 7, Math.PI, 0); ctx.stroke();
+    ctx.fillStyle = color; ctx.fillRect(b.x - 10, b.y - 4, 20, 15);
+  }
+
+  function drawMap(now) {
+    ctx.fillStyle = 'rgba(31,42,36,0.45)'; ctx.fillRect(0, 0, VW, VH);
+    const current = nextToPlay();
+    for (let i = 0; i < Levels.length; i++) {
+      const b = levelBtn(i), th = THEMES[Levels[i].theme], open = unlocked(i), st = save.stars[i] || 0;
+      if (!open) { disc(b, 'rgba(31,42,36,0.75)'); iconLock(b, '#8FA39A'); continue; }
+      const grow = i === current && st === 0 ? 3 + Math.sin(now * 5) * 3 : 0;
+      disc(b, th.button, grow + 5);
+      disc(b, '#F4EFD8', grow);
+      ctx.font = '500 28px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = th.button;
+      ctx.fillText(String(i + 1), b.x, b.y + 10);
+      for (let k = 0; k < 3; k++) Art.drawStar(ctx, b.x - 20 + k * 20, b.y + b.r + 20, 9, k < st ? '#F2B705' : 'rgba(244,239,216,0.3)');
+    }
+    const h = cornerBtn(); disc(h, '#F4EFD8'); iconHome(h, '#3F6B3A');
   }
 
   function drawOverlays(now) {
-    if (S.mode === 'title' || S.paused) { playButton(now); drawHome(); return; }
-    // dica de "toque para pular": até o primeiro pulo, e sempre que ficar preso numa pedra
-    if (S.mode === 'play' && ((!S.jumped && S.x > 380) || S.blocked)) {
+    if (S.mode === 'map') { drawMap(now); return; }
+    if (S.paused) {
+      ctx.fillStyle = 'rgba(31,42,36,0.35)'; ctx.fillRect(0, 0, VW, VH);
+      const p = { x: VW / 2, y: VH / 2, r: 46 + Math.sin(now * 4) * 3 };
+      disc(p, '#F4EFD8'); iconPlay({ x: p.x, y: p.y, r: 46 }, '#3F6B3A');
+      const m = cornerBtn(); disc(m, '#F4EFD8'); iconMap(m, '#3F6B3A');
+      return;
+    }
+    // dica de "toque para pular": na primeira fase até o primeiro pulo, e sempre que ficar preso numa pedra
+    if (S.mode === 'play' && ((S.lv === 0 && !S.jumped && S.x > 380) || S.blocked)) {
       const x = VW - 78, y = VH - 78, r = 30 + Math.sin(now * 6) * 4;
       ctx.fillStyle = 'rgba(244,239,216,0.35)'; ctx.strokeStyle = '#F4EFD8'; ctx.lineWidth = 3;
       ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); ctx.stroke();
@@ -437,14 +544,10 @@
         Art.drawStar(ctx, VW / 2 - 56 + i * 56, 96, 24 * (i < S.stars ? appear : 1), i < S.stars ? '#F2B705' : 'rgba(31,42,36,0.35)');
       }
       if (S.doneT > 1) {
-        drawHome();
-        // botão de jogar de novo
-        const x = VW / 2 - 150, y = VH / 2 + 10;
-        ctx.fillStyle = '#F4EFD8'; ctx.beginPath(); ctx.arc(x, y, 34 + Math.sin(now * 4) * 2, 0, 7); ctx.fill();
-        ctx.strokeStyle = '#3F6B3A'; ctx.lineWidth = 6; ctx.lineCap = 'round';
-        ctx.beginPath(); ctx.arc(x, y, 15, -0.4, Math.PI * 1.45); ctx.stroke();
-        ctx.fillStyle = '#3F6B3A';
-        ctx.beginPath(); ctx.moveTo(x + 6, y - 22); ctx.lineTo(x + 22, y - 9); ctx.lineTo(x + 5, y - 3); ctx.closePath(); ctx.fill();
+        const b = doneBtns();
+        disc(b.map, '#F4EFD8'); iconMap(b.map, '#3F6B3A');
+        disc(b.replay, '#F4EFD8'); iconReplay(b.replay, '#3F6B3A');
+        if (S.lv < Levels.length - 1) { disc(b.next, '#F2B705', 2 + Math.sin(now * 5) * 2); iconPlay(b.next, '#3B2A10'); }
       }
     }
   }
@@ -452,13 +555,13 @@
   function draw(now) {
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
     drawBackground();
-    ferns(1, 190, GY + 2, 50, '#3F6B3A', 5);
+    ferns(1, 190, GY + 2, 50, T.fernBack, 5);
     ctx.save();
     ctx.translate(-S.camX, 0);
     drawWorld();
     ctx.restore();
-    ferns(1.25, 330, VH + 6, 96, '#2F4A2A', 21);
-    drawHud();
+    ferns(1.25, 330, VH + 6, 96, T.fernFront, 21);
+    if (S.mode !== 'map') drawHud();
     drawOverlays(now);
   }
 
@@ -475,5 +578,5 @@
   requestAnimationFrame(frame);
 
   // usado só para testes automáticos
-  window.DinoTest = { state: () => S, update: update, press: press, release: release, reset: reset, surfaces: surfaces };
+  window.DinoTest = { state: () => S, level: () => L, update: update, press: press, release: release, reset: reset, levelBtn: levelBtn, doneBtns: doneBtns };
 })();

@@ -147,5 +147,24 @@ const Art = (() => {
     ctx.restore();
   }
 
-  return { drawBaby, drawAdult, drawEgg, drawBone, drawFern, drawPine, drawStar, drawHeart };
+  /* Bichinho de casca (parecido com um tatuzinho) andando no chão; dir = 1 olha para a direita */
+  function drawBug(ctx, x, groundY, dir, t) {
+    ctx.save();
+    ctx.translate(x, groundY); ctx.scale(dir, 1);
+    ctx.strokeStyle = '#3B2A1C'; ctx.lineWidth = 2; ctx.lineCap = 'round';
+    for (let i = 0; i < 4; i++) {
+      const lx = -10 + i * 6.5, sw = Math.sin(t * 12 + i * 1.6) * 2.5;
+      ctx.beginPath(); ctx.moveTo(lx, -5); ctx.lineTo(lx + sw, 0); ctx.stroke();
+    }
+    ctx.fillStyle = '#7A4B2A'; ctx.beginPath(); ctx.ellipse(0, -10, 16, 10, 0, Math.PI, 0); ctx.lineTo(16, -5); ctx.lineTo(-16, -5); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#5A3620'; ctx.lineWidth = 1.5;
+    [-7, 0, 7].forEach(sx => { ctx.beginPath(); ctx.moveTo(sx, -19 + Math.abs(sx) * 0.25); ctx.lineTo(sx, -5); ctx.stroke(); });
+    ctx.fillStyle = '#A87548'; ctx.beginPath(); ctx.ellipse(15, -8, 6, 5, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#1E1A14'; ctx.beginPath(); ctx.arc(17, -9, 1.6, 0, 7); ctx.fill();
+    ctx.strokeStyle = '#3B2A1C'; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(19, -12); ctx.lineTo(24, -17); ctx.moveTo(17, -13); ctx.lineTo(19, -19); ctx.stroke();
+    ctx.restore();
+  }
+
+  return { drawBug, drawBaby, drawAdult, drawEgg, drawBone, drawFern, drawPine, drawStar, drawHeart };
 })();
