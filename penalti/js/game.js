@@ -205,7 +205,7 @@
   function startMatch(level) {
     const s = Math.floor(level / MATCHES), m = level % MATCHES;
     S = { level: level, s: s, m: m, qs: Quiz.makeMatch(s, m), k: 0, results: [], phase: 'idle', q: null, left: 0,
-      total: Math.max(10, 30 - s * 3 - m * 2),   // segundos para chutar: de 30 (primeira partida) a 10 (últimas)
+      total: Math.round(30 - s * 2 - m * 1.5),   // segundos para chutar: de 30 (primeira partida) a 16 (última)
       quick: level / (LEVELS - 1) };             // 0 a 1: quanto o goleiro está esperto nesta partida
     let targets = '', pips = '';
     TARGETS.forEach((t, i) => {
