@@ -26,6 +26,8 @@
   @keyframes pulse { from { transform: scale(1); } to { transform: scale(1.08); } }
   .fall { transform-box: fill-box; transform-origin: center; animation: fall 1.5s ease-in both; }
   @keyframes fall { from { transform: translateY(-30px) rotate(0deg); opacity: 1; } to { transform: translateY(120px) rotate(200deg); opacity: 0; } }
+  .sway { animation: sway 1.5s ease-in-out infinite alternate; }
+  @keyframes sway { from { transform: translateX(calc(-1 * var(--sway, 6px))); } to { transform: translateX(var(--sway, 6px)); } }
   .fade { animation: fade .3s ease-out both; }
   @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
 

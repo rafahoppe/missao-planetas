@@ -204,7 +204,9 @@
   let S = null;
   function startMatch(level) {
     const s = Math.floor(level / MATCHES), m = level % MATCHES;
-    S = { level: level, s: s, m: m, qs: Quiz.makeMatch(s, m), k: 0, results: [], phase: 'idle', q: null, total: 30 - m * 3, left: 0 };
+    S = { level: level, s: s, m: m, qs: Quiz.makeMatch(s, m), k: 0, results: [], phase: 'idle', q: null, left: 0,
+      total: Math.max(10, 30 - s * 3 - m * 2),   // segundos para chutar: de 30 (primeira partida) a 10 (últimas)
+      quick: level / (LEVELS - 1) };             // 0 a 1: quanto o goleiro está esperto nesta partida
     let targets = '', pips = '';
     TARGETS.forEach((t, i) => {
       targets += '<g id="t' + i + '" data-act="kick" data-arg="' + i + '"><circle cx="' + t[0] + '" cy="' + t[1] + '" r="36" fill="#000" fill-opacity="0"/>' +
@@ -216,7 +218,7 @@
       '<rect id="board" x="162" y="4" width="296" height="52" rx="14" fill="' + NIGHT + '" stroke="' + GOLD + '" stroke-width="3"/>' +
       '<text id="q" x="310" y="37" text-anchor="middle" font-size="30" fill="#FFFFFF"></text>' +
       '<g id="timer"' + (save.timer ? '' : ' display="none"') + '><rect x="204" y="45" width="212" height="5" rx="2.5" fill="#3B4A57"/><rect id="tbar" x="204" y="45" width="212" height="5" rx="2.5" fill="' + GOLD + '"/></g>' +
-      '<g id="gKeeper"><use href="#keeper" x="-48" y="-66" width="96" height="132"/></g>' + targets +
+      '<g id="gKeeper"><g id="gSway"><use href="#keeper" x="-48" y="-66" width="96" height="132"/></g></g>' + targets +
       '<use id="kicker" href="#kickerBack" x="232" y="196" width="72" height="158"/>' +
       '<g id="gBall"><use href="#ball" x="-13" y="-13" width="26" height="26"/></g>' +
       roundBtn('map', 30, 30, 19, NIGHT, ICON.back) +
@@ -254,6 +256,9 @@
     });
     $('p' + S.k).setAttribute('stroke', GOLD); $('p' + S.k).setAttribute('stroke-width', 3);
     poseKeeper(KEEPER0[0], KEEPER0[1], 0); poseBall(BALL0[0], BALL0[1], 1); setKicker('kickerBack', 232);
+    // enquanto espera o chute, o goleiro balança de um lado para o outro: mais longe e mais depressa nas fases finais
+    $('gSway').setAttribute('class', 'sway');
+    $('gSway').setAttribute('style', '--sway:' + (5 + 21 * S.quick).toFixed(0) + 'px;animation-duration:' + (1.5 - 0.95 * S.quick).toFixed(2) + 's');
     S.phase = 'aim';
     say(q.say);
     clearInterval(timerId);
@@ -280,6 +285,7 @@
     if (!S || S.phase !== 'aim') return;
     S.phase = 'anim';
     clearInterval(timerId); hush();
+    $('gSway').removeAttribute('class');
     const q = S.q, right = i >= 0 && q.options[i] === q.answer;
     const to = i >= 0 ? TARGETS[i] : [320, 150];
     let dive = [KEEPER0[0], KEEPER0[1], 0];
@@ -291,7 +297,7 @@
       tween(430, p => {
         const e = easeOut(p);
         poseBall(lerp(BALL0[0], to[0], e), lerp(BALL0[1], to[1], e) - Math.sin(Math.PI * p) * 18, lerp(1, 0.78, e));
-        const d = easeOut(Math.min(1, p * 1.25));
+        const d = easeOut(Math.min(1, p * (1.25 + 1.5 * S.quick)));   // nas fases finais ele chega bem antes da bola
         poseKeeper(lerp(KEEPER0[0], dive[0], d), lerp(KEEPER0[1], dive[1], d), lerp(0, dive[2], d));
       }, () => { if (right) goal(i); else saved(i); });
     });
