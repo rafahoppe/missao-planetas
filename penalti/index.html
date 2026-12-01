@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0E171E">
+<title>Pênalti do Arthur</title>
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../icons/icon-192.png">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #0E171E; overflow: hidden; }
+  body { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  #stage { display: block; width: 100vw; height: 100vh; height: 100dvh; }
+  #stage text { font-weight: 800; pointer-events: none; }
+  [data-act] { cursor: pointer; }
+  .press:active { opacity: .75; }
+
+  /* Animações curtas das telas */
+  .pop { transform-box: fill-box; transform-origin: center; animation: pop .45s cubic-bezier(.3, 1.6, .5, 1) both; }
+  @keyframes pop { from { transform: scale(0); } to { transform: scale(1); } }
+  .blink { animation: blink .5s ease-in-out infinite alternate; }
+  @keyframes blink { from { opacity: 1; } to { opacity: .25; } }
+  .pulse { transform-box: fill-box; transform-origin: center; animation: pulse .8s ease-in-out infinite alternate; }
+  @keyframes pulse { from { transform: scale(1); } to { transform: scale(1.08); } }
+  .fall { transform-box: fill-box; transform-origin: center; animation: fall 1.5s ease-in both; }
+  @keyframes fall { from { transform: translateY(-30px) rotate(0deg); opacity: 1; } to { transform: translateY(120px) rotate(200deg); opacity: 0; } }
+  .fade { animation: fade .3s ease-out both; }
+  @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+
+  /* Aviso para virar o celular: o jogo é deitado */
+  #rotate { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: #0E171E; z-index: 5; }
+  #rotate svg { width: 46vw; max-width: 240px; animation: turn 2.4s ease-in-out infinite; }
+  @keyframes turn { 0%, 25% { transform: rotate(0deg); } 60%, 100% { transform: rotate(-90deg); } }
+  @media (orientation: portrait) { #rotate { display: flex; } }
+
+  /* Painel dos pais (é a única parte com texto de verdade) */
+  #modal { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(8, 13, 17, .8); z-index: 4; padding: 12px; }
+  #modal.open { display: flex; }
+  .sheet { background: #12222E; color: #F4EFD8; border: 3px solid #F4EFD8; border-radius: 20px; padding: 16px 20px; width: min(560px, 100%); max-height: 100%; overflow: auto; touch-action: pan-y; }
+  .sheet h2 { margin: 0 0 10px; font-size: 20px; }
+  .sheet table { width: 100%; border-collapse: collapse; font-size: 14px; margin-bottom: 12px; }
+  .sheet th { text-align: left; color: #B9C6CC; font-weight: 600; padding: 3px 6px 3px 0; }
+  .sheet td { padding: 4px 6px 4px 0; border-top: 1px solid #243846; }
+  .sheet td.n, .sheet th.n { text-align: right; font-variant-numeric: tabular-nums; }
+  .gateQ { font-size: 26px; font-weight: 800; margin: 6px 0 14px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .tbtn { flex: 1 1 auto; font: inherit; font-size: 15px; font-weight: 700; color: #F4EFD8; background: #243846; border: 2px solid #3B4A57; border-radius: 12px; padding: 10px 14px; min-height: 44px; }
+  .tbtn.on { background: #1E9FDC; border-color: #FFFFFF; }
+  .tbtn.danger { background: #8E2F22; border-color: #E5533D; }
+  .note { font-size: 13px; color: #B9C6CC; margin: 8px 0 0; }
+</style>
+</head>
+<body>
+<svg id="stage" viewBox="0 0 640 360" preserveAspectRatio="xMidYMid meet"></svg>
+<div id="modal"></div>
+<div id="rotate" aria-label="Vire o celular de lado">
+  <svg viewBox="0 0 100 100"><rect x="30" y="10" width="40" height="80" rx="8" fill="none" stroke="#F4EFD8" stroke-width="5"/><circle cx="50" cy="80" r="3.5" fill="#F4EFD8"/></svg>
+</div>
+<script src="js/art.js"></script>
+<script src="js/quiz.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
