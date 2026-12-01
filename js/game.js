@@ -56,6 +56,67 @@
     lose: function () { [392, 330, 262].forEach(function (f, i) { tone(f, 0.3, 'sine', 0.12, i * 0.18); }); }
   };
 
+  /* ---------- Música de fundo (melodia própria, tocada pelo sintetizador) ---------- */
+  var N = { F2: 87.31, G2: 98, A2: 110, C3: 130.81, F3: 174.61, G3: 196, A3: 220, B3: 246.94, C4: 261.63, D4: 293.66, E4: 329.63,
+    G4: 392, A4: 440, C5: 523.25, D5: 587.33, E5: 659.25, G5: 783.99 };
+  // 8 compassos de 8 tempos curtos; "-" é pausa.
+  var MELODY = ('E5 - G5 - E5 - C5 - ' + 'A4 - C5 - E5 - C5 - ' + 'A4 - C5 - A4 - G4 - ' + 'G4 - D5 - G4 - D5 - ' +
+    'E5 G5 E5 - C5 - G4 - ' + 'A4 C5 E5 - C5 - A4 - ' + 'C5 - A4 - C5 D5 E5 - ' + 'D5 - - - G4 - - -').split(' ');
+  var CHORDS = [['C3', 'C4', 'E4', 'G4'], ['A2', 'A3', 'C4', 'E4'], ['F2', 'F3', 'A3', 'C4'], ['G2', 'G3', 'B3', 'D4']];
+  var STEP = 0.3125;
+  var music = { timer: null, next: 0, step: 0, gain: null };
+
+  function mnote(freq, t, dur, type, vol) {
+    var o = actx.createOscillator(), g = actx.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(freq, t);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(vol, t + 0.03);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(music.gain);
+    o.start(t); o.stop(t + dur + 0.05);
+  }
+
+  function musicTick() {
+    while (music.next < actx.currentTime + 0.4) {
+      var i = music.step, t = music.next, bar = Math.floor(i / 8), ch = CHORDS[bar % 4];
+      if (MELODY[i] !== '-') mnote(N[MELODY[i]], t, STEP * 1.8, 'triangle', 0.05);
+      if (i % 8 === 0) {
+        mnote(N[ch[1]], t, STEP * 8, 'sine', 0.014);
+        mnote(N[ch[2]], t, STEP * 8, 'sine', 0.014);
+        mnote(N[ch[3]], t, STEP * 8, 'sine', 0.014);
+      }
+      if (i % 4 === 0) mnote(N[ch[0]], t, STEP * 3, 'sine', 0.06);
+      music.next += STEP;
+      music.step = (i + 1) % MELODY.length;
+    }
+  }
+
+  // Liga ou desliga a música conforme o som, a preferência dos pais e se o jogo está visível.
+  function syncMusic() {
+    var want = save.sound && save.music !== false && !document.hidden;
+    try {
+      if (want && !music.timer) {
+        actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+        if (actx.state === 'suspended') actx.resume();
+        if (!music.gain) { music.gain = actx.createGain(); music.gain.connect(actx.destination); }
+        music.gain.gain.cancelScheduledValues(actx.currentTime);
+        music.gain.gain.setValueAtTime(1, actx.currentTime);
+        music.next = actx.currentTime + 0.08;
+        music.timer = setInterval(musicTick, 100);
+      } else if (!want && music.timer) {
+        clearInterval(music.timer);
+        music.timer = null;
+        music.gain.gain.setTargetAtTime(0, actx.currentTime, 0.05);
+      }
+    } catch (e) { /* sem áudio */ }
+  }
+
+  // Abaixa a música enquanto a voz lê uma carta.
+  function duck(low) {
+    try { if (music.gain && music.timer) music.gain.gain.setTargetAtTime(low ? 0.2 : 1, actx.currentTime, 0.15); } catch (e) { /* nada */ }
+  }
+
   function speak(text) {
     try {
       var ss = window.speechSynthesis;
@@ -66,10 +127,12 @@
       var vs = ss.getVoices().filter(function (v) { return /^pt/i.test(v.lang); });
       var v = vs.filter(function (x) { return /BR/i.test(x.lang); })[0] || vs[0];
       if (v) u.voice = v;
+      u.onend = u.onerror = function () { duck(false); };
+      duck(true);
       ss.speak(u);
     } catch (e) { /* sem voz no aparelho */ }
   }
-  function stopSpeak() { try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { /* nada */ } }
+  function stopSpeak() { duck(false); try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { /* nada */ } }
 
   function soundIcons() {
     var h = use(save.sound ? 'i-sound' : 'i-mute', 'line');
@@ -77,7 +140,7 @@
     var label = save.sound ? 'Som ligado' : 'Som desligado';
     $('btnSound').setAttribute('aria-label', label); $('btnSoundMap').setAttribute('aria-label', label);
   }
-  function toggleSound() { save.sound = !save.sound; persist(); soundIcons(); if (!save.sound) stopSpeak(); else sfx.tap(); }
+  function toggleSound() { save.sound = !save.sound; persist(); soundIcons(); if (!save.sound) stopSpeak(); else sfx.tap(); syncMusic(); }
 
   function show(id) {
     $('map').classList.toggle('hidden', id !== 'map');
@@ -594,7 +657,8 @@
       (confirming
         ? '<div class="note" style="color:#fff">Apagar fases, estrelas, cartas e tempo de jogo? Não dá para desfazer.</div>' +
           '<div class="btnrow"><button class="tbtn" data-act="parents">Cancelar</button><button class="tbtn danger" data-act="resetYes">Sim, apagar tudo</button></div>'
-        : '<div class="btnrow"><button class="tbtn danger" data-act="resetAsk">Zerar progresso</button></div>') +
+        : '<div class="btnrow"><button class="tbtn" data-act="music">Música: ' + (save.music !== false ? 'ligada' : 'desligada') + '</button>' +
+          '<button class="tbtn danger" data-act="resetAsk">Zerar progresso</button></div>') +
       '<div class="btns">' + btn('close', 'i-close', 'Fechar') + '</div>');
   }
 
@@ -635,9 +699,12 @@
       case 'close': closeModal(); break;
       case 'gate': if (+arg === gateAnswer) showParents(false); else closeModal(); break;
       case 'parents': showParents(false); break;
+      case 'music': save.music = save.music === false; persist(); syncMusic(); showParents(false); break;
       case 'resetAsk': showParents(true); break;
       case 'resetYes':
+        var mus = save.music;
         save = blank(save.sound);
+        save.music = mus;
         persist();
         closeModal();
         renderMap();
@@ -663,6 +730,10 @@
   $('btnSoundMap').addEventListener('click', toggleSound);
   window.addEventListener('resize', layout);
   document.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+
+  // O navegador só deixa tocar áudio depois do primeiro toque na tela.
+  document.addEventListener('pointerdown', syncMusic);
+  document.addEventListener('visibilitychange', syncMusic);
 
   soundIcons();
   show('map');
