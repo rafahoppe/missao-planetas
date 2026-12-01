@@ -1,11 +1,11 @@
 /* Simulador: joga cada fase centenas de vezes para
    escolher o número de jogadas e as pontuações de 2 e 3 estrelas.
-   Uso: node tools/sim.js   (regrava js/tuning.js) */
+   Uso: node tools/sim.js   (regrava planetas/js/tuning.js) */
 'use strict';
 const fs = require('fs');
 const path = require('path');
-const Engine = require('../js/engine.js');
-const Levels = require('../js/levels.js');
+const Engine = require('../planetas/js/engine.js');
+const Levels = require('../planetas/js/levels.js');
 
 const RUNS = 400;
 
@@ -53,5 +53,5 @@ const body = '/* Gerado por tools/sim.js — não edite à mão. */\n' +
   '  else root.Tuning = factory();\n' +
   "})(typeof self !== 'undefined' ? self : this, function () {\n" +
   '  return ' + JSON.stringify(out) + ';\n});\n';
-fs.writeFileSync(path.join(__dirname, '..', 'js', 'tuning.js'), body);
-console.log('js/tuning.js gravado');
+fs.writeFileSync(path.join(__dirname, '..', 'planetas', 'js', 'tuning.js'), body);
+console.log('planetas/js/tuning.js gravado');

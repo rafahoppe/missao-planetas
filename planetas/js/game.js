@@ -724,6 +724,7 @@
     else showCard(+b.getAttribute('data-card'), 'close');
   });
   $('btnAlbum').addEventListener('click', function () { sfx.tap(); showAlbum(); });
+  $('btnHome').addEventListener('click', function () { persist(); location.href = '../'; });
   $('btnParents').addEventListener('click', function () { sfx.tap(); showGate(); });
   $('btnPause').addEventListener('click', pauseMenu);
   $('btnSound').addEventListener('click', toggleSound);
@@ -740,6 +741,6 @@
   renderMap();
 
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
-    navigator.serviceWorker.register('sw.js').catch(function () { /* segue sem modo offline */ });
+    navigator.serviceWorker.register('../sw.js').catch(function () { /* segue sem modo offline */ });
   }
 })();

@@ -3,127 +3,117 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<meta name="theme-color" content="#0B1030">
-<title>Missão Planetas</title>
+<meta name="theme-color" content="#22313A">
+<title>Jogos do Arthur</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="css/style.css">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; background: #22313A; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #F4EFD8;
+    -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent;
+    display: flex; flex-direction: column; align-items: center; min-height: 100vh; min-height: 100dvh;
+    padding: max(14px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  }
+  h1 { margin: 4px 0 14px; font-size: clamp(30px, 7vmin, 46px); font-weight: 700; letter-spacing: 1px; display: flex; align-items: center; gap: 12px; }
+  h1 svg { width: 1.1em; height: 1.1em; }
+  #games { flex: 1; width: 100%; max-width: 980px; display: grid; gap: 16px; align-content: center; grid-template-columns: 1fr; }
+  @media (orientation: landscape) { #games { grid-template-columns: repeat(3, 1fr); } }
+  .card {
+    position: relative; display: block; border-radius: 26px; overflow: hidden; aspect-ratio: 4 / 3; width: 100%;
+    max-height: 30vh; text-decoration: none; color: inherit; border: 4px solid #F4EFD8; transition: transform .12s;
+  }
+  @media (orientation: landscape) { .card { max-height: 70vh; } }
+  .card:active { transform: scale(0.95); }
+  .card > svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .stars {
+    position: absolute; left: 10px; bottom: 10px; display: flex; align-items: center; gap: 6px;
+    background: rgba(20, 28, 34, 0.7); border-radius: 999px; padding: 5px 14px 5px 8px; font-size: 20px; font-weight: 700;
+  }
+  .stars svg { width: 24px; height: 24px; }
+  .soon { border-style: dashed; border-color: #5D727D; background: #2B3D47; }
+  .soon span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 22vmin; font-weight: 700; color: #5D727D; }
+</style>
 </head>
 <body>
 
-<!-- Desenhos usados no jogo inteiro -->
-<svg width="0" height="0" style="position:absolute" aria-hidden="true">
-<defs>
-<clipPath id="clip46"><circle cx="50" cy="50" r="46"/></clipPath>
-<clipPath id="clip30"><circle cx="50" cy="50" r="30"/></clipPath>
+<h1>
+  <svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="12,1 15,9 23,9 17,14 19,22 12,17 5,22 7,14 1,9 9,9" fill="#F2B705"/></svg>
+  Arthur
+  <svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="12,1 15,9 23,9 17,14 19,22 12,17 5,22 7,14 1,9 9,9" fill="#F2B705"/></svg>
+</h1>
 
-<!-- Peças -->
-<symbol id="k0" viewBox="0 0 48 48"><circle cx="24" cy="24" r="19" fill="none" stroke="#FFB703" stroke-width="6" stroke-dasharray="5 6.9"/><circle cx="24" cy="24" r="15" fill="#FFB703"/><circle cx="24" cy="24" r="10" fill="#FFD95A"/></symbol>
-<symbol id="k1" viewBox="0 0 48 48"><circle cx="24" cy="24" r="20" fill="#3A86FF"/><path d="M14 14c5-3 9 0 8 5s-6 4-8 8c-4-3-4-9 0-13zM30 26c4-1 7 2 6 6s-5 5-7 2 0-6 1-8z" fill="#52D17C"/></symbol>
-<symbol id="k2" viewBox="0 0 48 48"><circle cx="24" cy="24" r="20" fill="#E5533D"/><circle cx="17" cy="18" r="5" fill="#B93A28"/><circle cx="30" cy="30" r="6" fill="#B93A28"/><circle cx="32" cy="15" r="3" fill="#B93A28"/></symbol>
-<symbol id="k3" viewBox="0 0 48 48"><path d="M30 5a20 20 0 1 0 13 28A16 16 0 0 1 30 5z" fill="#E8ECF4"/></symbol>
-<symbol id="k4" viewBox="0 0 48 48"><polygon points="24,3 29.3,16.7 44,17.5 32.6,26.8 36.3,41 24,33 11.7,41 15.4,26.8 4,17.5 18.7,16.7" fill="#FF70C0"/></symbol>
-<symbol id="k5" viewBox="0 0 48 48"><circle cx="24" cy="24" r="13" fill="#E9C46A"/><ellipse cx="24" cy="24" rx="22" ry="7" transform="rotate(-20 24 24)" fill="none" stroke="#F4E3B1" stroke-width="4"/></symbol>
-<symbol id="rock" viewBox="0 0 48 48"><path d="M9 19l9-11 14 1 9 11-3 15-14 6-12-6z" fill="#8D7B6A" stroke="#5E5046" stroke-width="2" stroke-linejoin="round"/><circle cx="20" cy="20" r="4" fill="#6E5E50"/><circle cx="30" cy="29" r="5" fill="#6E5E50"/><circle cx="17" cy="31" r="2.500" fill="#6E5E50"/></symbol>
-<symbol id="rainbow" viewBox="0 0 48 48"><circle cx="24" cy="24" r="21" fill="#E5533D"/><circle cx="24" cy="24" r="17" fill="#FFB703"/><circle cx="24" cy="24" r="13" fill="#52D17C"/><circle cx="24" cy="24" r="9" fill="#3A86FF"/><polygon points="24,17 25.800,21.800 31,22 27,25.200 28.300,30 24,27.300 19.700,30 21,25.200 17,22 22.200,21.800" fill="#FFFFFF"/></symbol>
-<symbol id="rocket" viewBox="0 0 48 48"><path d="M24 4c8 6 11 16 9 28H15C13 20 16 10 24 4z" fill="#F4F6FF" stroke="#0B1030" stroke-width="1.500"/><circle cx="24" cy="18" r="4.500" fill="#3A86FF"/><path d="M15 26l-7 9 8-1zM33 26l7 9-8-1z" fill="#E5533D"/><path d="M19 32h10l-5 11z" fill="#FFB703"/></symbol>
-<symbol id="icecube" viewBox="0 0 48 48"><rect x="6" y="6" width="36" height="36" rx="8" fill="#BEEBFF" stroke="#FFFFFF" stroke-width="3"/><path d="M14 22l8-8M14 32l18-18" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/></symbol>
-<symbol id="star" viewBox="0 0 48 48"><polygon points="24,3 29.3,16.7 44,17.5 32.6,26.8 36.3,41 24,33 11.7,41 15.4,26.8 4,17.5 18.7,16.7"/></symbol>
+<main id="games">
 
-<!-- Planetas das cartas -->
-<symbol id="p0" viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" fill="#E8ECF4"/><circle cx="34" cy="36" r="10" fill="#C3CADB"/><circle cx="65" cy="60" r="14" fill="#C3CADB"/><circle cx="36" cy="72" r="7" fill="#C3CADB"/><circle cx="68" cy="27" r="6" fill="#C3CADB"/><circle cx="17" cy="52" r="4" fill="#C3CADB"/></symbol>
-<symbol id="p1" viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" fill="#E5533D"/><g clip-path="url(#clip46)"><ellipse cx="50" cy="6" rx="24" ry="8" fill="#FBE9E4"/><path d="M14 46c14-10 30-4 34 6s-18 12-34 8zM58 62c12-6 26 0 30 8s-22 12-30 4z" fill="#B93A28"/></g><circle cx="68" cy="34" r="6" fill="#B93A28"/></symbol>
-<symbol id="p2" viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" fill="#E8B98A"/><g clip-path="url(#clip46)"><rect x="0" y="22" width="100" height="10" fill="#C98B5E"/><rect x="0" y="42" width="100" height="14" fill="#B9764A"/><rect x="0" y="68" width="100" height="9" fill="#C98B5E"/><rect x="0" y="84" width="100" height="6" fill="#D9A273"/></g><ellipse cx="66" cy="60" rx="11" ry="7" fill="#C0492B"/></symbol>
-<symbol id="p3" viewBox="0 0 100 100"><circle cx="50" cy="50" r="30" fill="#E9C46A"/><g clip-path="url(#clip30)"><rect x="0" y="38" width="100" height="6" fill="#D4A94A"/><rect x="0" y="56" width="100" height="8" fill="#D4A94A"/></g><ellipse cx="50" cy="50" rx="47" ry="13" transform="rotate(-18 50 50)" fill="none" stroke="#F4E3B1" stroke-width="7"/></symbol>
-<symbol id="p4" viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" fill="#F2D7A0"/><g clip-path="url(#clip46)" fill="none" stroke="#E0B36A" stroke-width="7" stroke-linecap="round"><path d="M0 30c20-10 40 10 60 0s30-6 44 0"/><path d="M0 54c24-8 36 10 58 2s30-4 46 2"/><path d="M0 76c18-8 40 8 62 0s26-4 40 0"/></g></symbol>
-<symbol id="p5" viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" fill="#A9A29A"/><circle cx="32" cy="34" r="9" fill="#8A837B"/><circle cx="64" cy="44" r="6" fill="#8A837B"/><circle cx="44" cy="68" r="12" fill="#8A837B"/><circle cx="74" cy="68" r="5" fill="#8A837B"/><circle cx="56" cy="20" r="4" fill="#8A837B"/></symbol>
-<symbol id="p6" viewBox="0 0 100 100"><circle cx="50" cy="50" r="36" fill="#9FE3E8"/><circle cx="40" cy="40" r="14" fill="#B9EEF1"/><ellipse cx="50" cy="50" rx="11" ry="47" transform="rotate(12 50 50)" fill="none" stroke="#E4FAFB" stroke-width="3"/></symbol>
-<symbol id="p7" viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" fill="#3B5BDB"/><g clip-path="url(#clip46)" fill="none" stroke="#6C8BF0" stroke-width="5" stroke-linecap="round"><path d="M8 34c20-6 44 6 84-2"/><path d="M4 70c26 6 50-8 92 0"/></g><ellipse cx="38" cy="52" rx="10" ry="6" fill="#2A3FA8"/></symbol>
+  <!-- Missão Planetas -->
+  <a class="card" href="planetas/" aria-label="Missão Planetas">
+    <svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <rect width="400" height="300" fill="#0B1030"/>
+      <g fill="#FFFFFF"><circle cx="40" cy="40" r="2"/><circle cx="120" cy="90" r="1.5"/><circle cx="210" cy="30" r="2"/><circle cx="330" cy="60" r="1.5"/><circle cx="370" cy="150" r="2"/><circle cx="60" cy="210" r="1.5"/><circle cx="280" cy="260" r="2"/><circle cx="150" cy="270" r="1.5"/></g>
+      <circle cx="110" cy="190" r="70" fill="#3A86FF"/>
+      <path d="M70 150c22-14 42 0 38 22s-28 18-38 36c-18-14-18-40 0-58zM140 204c18-4 30 8 26 26s-22 22-30 8 0-26 4-34z" fill="#52D17C"/>
+      <circle cx="300" cy="96" r="34" fill="#E9C46A"/>
+      <ellipse cx="300" cy="96" rx="58" ry="16" transform="rotate(-20 300 96)" fill="none" stroke="#F4E3B1" stroke-width="8"/>
+      <g transform="translate(205 120) rotate(35) scale(3.2)">
+        <path d="M24 4c8 6 11 16 9 28H15C13 20 16 10 24 4z" fill="#F4F6FF"/><circle cx="24" cy="18" r="4.5" fill="#3A86FF"/>
+        <path d="M15 26l-7 9 8-1zM33 26l7 9-8-1z" fill="#E5533D"/><path d="M19 32h10l-5 11z" fill="#FFB703"/>
+      </g>
+    </svg>
+    <div class="stars"><svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="12,1 15,9 23,9 17,14 19,22 12,17 5,22 7,14 1,9 9,9" fill="#F2B705"/></svg><span id="starsPlanetas">0</span></div>
+  </a>
 
-<!-- Ícones de botões e curiosidades (traço) -->
-<symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
-<symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.500l4.500 4.500L19 7.500"/></symbol>
-<symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></symbol>
-<symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 10v4h3l5 4V6l-5 4z"/><path d="M16 9a4 4 0 0 1 0 6M18.500 6.500a8 8 0 0 1 0 11"/></symbol>
-<symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 10v4h3l5 4V6l-5 4z"/><path d="M16 9.500l5 5M21 9.500l-5 5"/></symbol>
-<symbol id="i-replay" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.600-5.900M4 4v5h5"/></symbol>
-<symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5l12 7-12 7z" fill="currentColor"/></symbol>
-<symbol id="i-map" viewBox="0 0 24 24"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14"/></symbol>
-<symbol id="i-cards" viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="15" rx="2"/><path d="M8 6V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-3"/></symbol>
-<symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
-<symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
-<symbol id="i-swap" viewBox="0 0 24 24"><path d="M4 8h14l-4-4M20 16H6l4 4"/></symbol>
-<symbol id="i-trophy" viewBox="0 0 24 24"><path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3M12 14v4M8 20h8"/></symbol>
-<symbol id="i-hand" viewBox="0 0 24 24"><path d="M9 11V4.500a1.500 1.500 0 0 1 3 0V10l5.200 1.200a2 2 0 0 1 1.500 2.300l-.800 4.500a3 3 0 0 1-3 2.500H11a3 3 0 0 1-2.500-1.300L5 14.500a1.400 1.400 0 0 1 2.200-1.700z" fill="#FFFFFF" stroke="#0B1030"/></symbol>
-<symbol id="i-parents" viewBox="0 0 24 24"><path d="M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20v-1a6 6 0 0 1 12 0v1M16.500 11a2.500 2.500 0 1 0 0-5M21 20v-1a5 5 0 0 0-3.500-4.800"/></symbol>
-<symbol id="i-near" viewBox="0 0 24 24"><circle cx="9" cy="14" r="6"/><circle cx="19" cy="6" r="2.500"/></symbol>
-<symbol id="i-astro" viewBox="0 0 24 24"><circle cx="12" cy="9" r="6"/><rect x="8.500" y="7" width="7" height="4.500" rx="2"/><path d="M6 21v-2a6 6 0 0 1 12 0v2"/></symbol>
-<symbol id="i-up" viewBox="0 0 24 24"><path d="M12 20V5M6 11l6-6 6 6"/></symbol>
-<symbol id="i-mount" viewBox="0 0 24 24"><path d="M2 20l7-12 2 3 2-2 9 11zM11 5V3M14 6l1-2M8 6L7 4"/></symbol>
-<symbol id="i-robot" viewBox="0 0 24 24"><rect x="5" y="8" width="14" height="10" rx="2"/><path d="M12 8V4M9 13h.01M15 13h.01M2 12v3M22 12v3M9 21h6"/></symbol>
-<symbol id="i-big" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
-<symbol id="i-small" viewBox="0 0 24 24"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></symbol>
-<symbol id="i-wind" viewBox="0 0 24 24"><path d="M3 8h10a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h8"/></symbol>
-<symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18a4 4 0 0 1 0-8 5 5 0 0 1 9.600-1.300A4.500 4.500 0 0 1 17 18z"/></symbol>
-<symbol id="i-ring" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><ellipse cx="12" cy="12" rx="10" ry="3.500" transform="rotate(-20 12 12)"/></symbol>
-<symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></symbol>
-<symbol id="i-water" viewBox="0 0 24 24"><path d="M3 9c3-3 6 3 9 0s6 3 9 0M3 15c3-3 6 3 9 0s6 3 9 0"/></symbol>
-<symbol id="i-hot" viewBox="0 0 24 24"><path d="M10 14V5a2 2 0 0 1 4 0v9a4 4 0 1 1-4 0z"/></symbol>
-<symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3l2.600 6 6.400.600-4.800 4.300 1.400 6.300L12 17l-5.600 3.200 1.400-6.300L3 9.600 9.400 9z"/></symbol>
-<symbol id="i-spin" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.600-5.900M4 4v5h5"/></symbol>
-<symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></symbol>
-<symbol id="i-cal" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/></symbol>
-<symbol id="i-cold" viewBox="0 0 24 24"><path d="M12 2v20M4 7l16 10M20 7L4 17"/></symbol>
-<symbol id="i-far" viewBox="0 0 24 24"><path d="M3 12h18M15 6l6 6-6 6M3 8v8"/></symbol>
-</defs>
-</svg>
+  <!-- Volta ao Ninho (dinossauros) -->
+  <a class="card" href="dino/" aria-label="Jogo dos dinossauros">
+    <svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <rect width="400" height="300" fill="#DCE8E2"/>
+      <circle cx="320" cy="70" r="40" fill="#F3EFD9"/>
+      <path d="M0 200 L60 130 L100 160 L170 90 L200 100 L270 180 L340 140 L400 180 V300 H0Z" fill="#C3D4CE"/>
+      <g fill="#8FAC9C"><rect x="47" y="130" width="6" height="90"/><polygon points="50,90 66,130 34,130"/><polygon points="50,112 72,158 28,158"/>
+        <rect x="347" y="140" width="6" height="80"/><polygon points="350,104 364,140 336,140"/><polygon points="350,124 370,166 330,166"/></g>
+      <path d="M0 216 Q100 196 200 212 T400 206 V300 H0Z" fill="#557A5F"/>
+      <rect y="240" width="400" height="60" fill="#54402D"/><rect y="240" width="400" height="10" fill="#5E7B3A"/>
+      <g transform="translate(95 72) scale(1.75)">
+        <path d="M44 58 Q58 60 56 72 L50 80 L54 92 L64 94 L64 97 L48 97 L42 82 L40 70Z" fill="#5C6F2E"/>
+        <path d="M0 56 Q22 46 40 44 Q58 38 70 40 Q74 30 76 24 Q78 6 98 6 Q114 8 117 20 Q117 28 104 30 Q92 32 88 36 Q88 54 74 62 Q58 70 42 66 Q22 62 0 58Z" fill="#7C9440"/>
+        <path d="M22 60 Q42 65 58 67 Q74 62 82 50 Q88 42 88 36 Q80 50 70 56 Q56 62 40 60Z" fill="#DDD3A0"/>
+        <path d="M16 51 L21 55 M28 47 L33 53 M42 44 L46 51 M56 41 L59 48 M68 40 L70 46" stroke="#566A2B" stroke-width="3" stroke-linecap="round"/>
+        <path d="M84 9 L81 2 M90 7 L89 0 M96 6 L97 0" stroke="#566A2B" stroke-width="2.5" stroke-linecap="round"/>
+        <path d="M54 56 Q70 58 68 72 L62 80 L66 92 L78 94 L78 97 L60 97 L54 82 L52 70Z" fill="#6E8436"/>
+        <path d="M74 52 L80 62 L86 63 L85 66 L77 66 L70 55Z" fill="#6E8436"/>
+        <circle cx="98" cy="17" r="7" fill="#93AB55"/><circle cx="98" cy="17" r="5.5" fill="#1E1A14"/><circle cx="99.8" cy="15.2" r="1.8" fill="#FFFFFF"/>
+        <path d="M100 27 Q109 28 115 23" fill="none" stroke="#47552A" stroke-width="1.5" stroke-linecap="round"/>
+      </g>
+      <g><ellipse cx="330" cy="222" rx="13" ry="18" fill="#E9E1CC"/><circle cx="325" cy="216" r="1.6" fill="#9A8C6B"/><circle cx="332" cy="228" r="1.8" fill="#9A8C6B"/></g>
+    </svg>
+    <div class="stars"><svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="12,1 15,9 23,9 17,14 19,22 12,17 5,22 7,14 1,9 9,9" fill="#F2B705"/></svg><span id="starsDino">0</span></div>
+  </a>
 
-<div id="app">
+  <!-- Lugar reservado para o próximo jogo -->
+  <div class="card soon" role="img" aria-label="Em breve"><span>?</span></div>
 
-  <!-- Mapa de fases -->
-  <section id="map" class="screen">
-    <div class="topbar">
-      <div class="pill" role="img" id="starTotalWrap"><svg class="fill gold"><use href="#star"/></svg><span id="starTotal">0</span></div>
-      <div class="row">
-        <button class="round small" id="btnParents" aria-label="Painel dos pais"><svg class="line"><use href="#i-parents"/></svg></button>
-        <button class="round" id="btnSoundMap" aria-label="Som"><svg class="line"><use href="#i-sound"/></svg></button>
-        <button class="pill" id="btnAlbum" aria-label="Álbum de cartas"><svg class="line cyan"><use href="#i-cards"/></svg><span id="cardTotal">0/8</span></button>
-      </div>
-    </div>
-    <div id="mapScroll"><div id="mapInner"></div></div>
-  </section>
+</main>
 
-  <!-- Fase -->
-  <section id="game" class="screen hidden">
-    <div class="topbar">
-      <button class="round" id="btnPause" aria-label="Pausar"><svg class="line"><use href="#i-pause"/></svg></button>
-      <div class="pill big" id="lvlLabel">1</div>
-      <button class="round" id="btnSound" aria-label="Som"><svg class="line"><use href="#i-sound"/></svg></button>
-    </div>
-    <div class="hud">
-      <div id="goals" class="panel"></div>
-      <div class="panel moves" role="img" aria-label="Jogadas que restam"><svg class="line cyan"><use href="#i-swap"/></svg><span id="moves">0</span></div>
-    </div>
-    <div class="scorewrap">
-      <span id="score">0</span>
-      <div class="bar"><div id="barFill"></div><svg class="mark" id="mark1"><use href="#star"/></svg><svg class="mark" id="mark2"><use href="#star"/></svg><svg class="mark" id="mark3"><use href="#star"/></svg></div>
-    </div>
-    <div id="boardWrap">
-      <div id="board">
-        <div id="cells"></div>
-        <div id="pieces"></div>
-        <div id="fx"></div>
-      </div>
-    </div>
-  </section>
+<script>
+'use strict';
+/* Mostra em cada cartão as estrelas que o Arthur já ganhou naquele jogo. */
+function totalStars(key) {
+  try {
+    var s = JSON.parse(localStorage.getItem(key));
+    return (s && s.stars ? s.stars : []).reduce(function (a, b) { return a + (b || 0); }, 0);
+  } catch (e) { return 0; }
+}
+function refresh() {
+  document.getElementById('starsPlanetas').textContent = totalStars('missao-planetas-v1');
+  document.getElementById('starsDino').textContent = totalStars('volta-ao-ninho-v1');
+}
+refresh();
+window.addEventListener('pageshow', refresh);
 
-  <div id="modal" class="hidden"><div id="modalBox"></div></div>
-</div>
-
-<script src="js/engine.js"></script>
-<script src="js/tuning.js"></script>
-<script src="js/levels.js"></script>
-<script src="js/game.js"></script>
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+  navigator.serviceWorker.register('sw.js').catch(function () { /* segue sem modo offline */ });
+}
+</script>
 </body>
 </html>

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#2E3A33">
+<title>Volta ao Ninho</title>
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../icons/icon-192.png">
+<style>
+  html, body { margin: 0; height: 100%; background: #2E3A33; overflow: hidden; }
+  body { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+  #game { display: block; width: 100vw; height: 100vh; height: 100dvh; }
+  /* Aviso para virar o celular: o jogo é deitado */
+  #rotate { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: #2E3A33; }
+  #rotate svg { width: 46vw; max-width: 240px; animation: turn 2.4s ease-in-out infinite; }
+  @keyframes turn { 0%, 25% { transform: rotate(0deg); } 60%, 100% { transform: rotate(-90deg); } }
+  @media (orientation: portrait) { #rotate { display: flex; } }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="rotate" aria-label="Vire o celular de lado">
+  <svg viewBox="0 0 100 100"><rect x="30" y="10" width="40" height="80" rx="8" fill="none" stroke="#F1EBD8" stroke-width="5"/><circle cx="50" cy="80" r="3.5" fill="#F1EBD8"/></svg>
+</div>
+<script src="js/art.js"></script>
+<script src="js/level.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
