@@ -12,7 +12,12 @@
   html, body { margin: 0; height: 100%; background: #0E171E; overflow: hidden; }
   body { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent;
     font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-  #stage { display: block; width: 100vw; height: 100vh; height: 100dvh; }
+  #stage { display: block; position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; height: 100dvh; }
+  /* O jogo é sempre deitado. Com o celular em pé (ou com a rotação travada), a tela é desenhada girada:
+     é só virar o aparelho de lado, sem depender do giro automático do Android. */
+  @media (orientation: portrait) {
+    #stage, #modal { left: 0; top: 0; right: auto; bottom: auto; width: 100vh; width: 100dvh; height: 100vw; transform-origin: 0 0; transform: translateX(100vw) rotate(90deg); }
+  }
   #stage text { font-weight: 800; pointer-events: none; }
   [data-act] { cursor: pointer; }
   .press:active { opacity: .75; }
@@ -30,12 +35,6 @@
   @keyframes sway { from { transform: translateX(calc(-1 * var(--sway, 6px))); } to { transform: translateX(var(--sway, 6px)); } }
   .fade { animation: fade .3s ease-out both; }
   @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
-
-  /* Aviso para virar o celular: o jogo é deitado */
-  #rotate { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: #0E171E; z-index: 5; }
-  #rotate svg { width: 46vw; max-width: 240px; animation: turn 2.4s ease-in-out infinite; }
-  @keyframes turn { 0%, 25% { transform: rotate(0deg); } 60%, 100% { transform: rotate(-90deg); } }
-  @media (orientation: portrait) { #rotate { display: flex; } }
 
   /* Painel dos pais (é a única parte com texto de verdade) */
   #modal { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(8, 13, 17, .8); z-index: 4; padding: 12px; }
@@ -57,9 +56,6 @@
 <body>
 <svg id="stage" viewBox="0 0 640 360" preserveAspectRatio="xMidYMid meet"></svg>
 <div id="modal"></div>
-<div id="rotate" aria-label="Vire o celular de lado">
-  <svg viewBox="0 0 100 100"><rect x="30" y="10" width="40" height="80" rx="8" fill="none" stroke="#F4EFD8" stroke-width="5"/><circle cx="50" cy="80" r="3.5" fill="#F4EFD8"/></svg>
-</div>
 <script src="js/art.js"></script>
 <script src="js/quiz.js"></script>
 <script src="js/game.js"></script>
