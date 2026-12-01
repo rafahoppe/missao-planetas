@@ -1,10 +1,10 @@
 /* Deixa o jogo funcionar sem internet: tenta a rede primeiro e, se falhar, usa a cópia guardada. */
-var CACHE = 'jogos-do-arthur-v3';
+var CACHE = 'jogos-do-arthur-v4';
 var FILES = [
   './', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png',
   'planetas/', 'planetas/index.html', 'planetas/css/style.css',
   'planetas/js/engine.js', 'planetas/js/tuning.js', 'planetas/js/levels.js', 'planetas/js/game.js',
-  'dino/', 'dino/index.html', 'dino/js/art.js', 'dino/js/levels.js', 'dino/js/game.js'
+  'dino/', 'dino/index.html', 'dino/js/art.js', 'dino/js/levels.js', 'dino/js/cards.js', 'dino/js/game.js'
 ];
 
 self.addEventListener('install', function (e) {

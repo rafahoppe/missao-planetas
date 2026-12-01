@@ -40,12 +40,15 @@
 
   // ---- Progresso salvo no aparelho (a tela inicial lê as estrelas daqui) ----
   const SAVE_KEY = 'volta-ao-ninho-v1';
-  let save = { stars: [] };
-  try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s && s.stars) save = s; } catch (e) { /* começa do zero */ }
-  function saveStars(level, stars) {
-    save.stars[level] = Math.max(save.stars[level] || 0, stars);
-    try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* armazenamento indisponível */ }
-  }
+  let save = { stars: [], bones: [], seen: [] }; // bones[fase] = [achou1, achou2, achou3]; seen[fase] = carta já mostrada
+  try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s && s.stars) save = Object.assign(save, s); } catch (e) { /* começa do zero */ }
+  // quem já tinha 3 estrelas antes de as cartas existirem achou os 3 ossos: a carta daquela fase já abre
+  save.stars.forEach((st, i) => { if (st === 3 && !save.bones[i]) save.bones[i] = [true, true, true]; });
+  function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* armazenamento indisponível */ } }
+  function saveStars(level, stars) { save.stars[level] = Math.max(save.stars[level] || 0, stars); persist(); }
+  const bonesFound = i => (save.bones[i] || []).filter(Boolean).length;
+  const cardOpen = i => bonesFound(i) === 3; // a carta da fase abre com os 3 ossos, mesmo achados em partidas diferentes
+  const cardsOpen = () => Levels.filter((l, i) => cardOpen(i)).length;
   const unlocked = i => i === 0 || (save.stars[i - 1] || 0) > 0;
   function nextToPlay() { let i = 0; while (i < Levels.length - 1 && (save.stars[i] || 0) > 0) i++; return i; }
 
@@ -63,14 +66,15 @@
     loadLevel(lv);
     const items = [];
     L.eggs.forEach(e => items.push({ kind: 'egg', x: e[0], y: GY - e[1], got: false }));
-    L.bones.forEach((b, i) => items.push({ kind: 'bone', i: i, x: b[0], y: GY - b[1], got: false }));
+    const had = save.bones[lv] || [];
+    L.bones.forEach((b, i) => items.push({ kind: 'bone', i: i, x: b[0], y: GY - b[1], got: !!had[i] }));
     S = {
       mode: mode, lv: lv, paused: false, t: 0,
       x: 80, y: GY, vy: 0, onGround: true, sup: surfaces[0], coyote: 0, buffer: 0, holding: false,
       jumped: false, jumpT: 0, blocked: false, respawn: 0, blink: 0, hitCool: 0, safeX: 80, phase: 0,
-      eggs: 0, bones: [false, false, false], items: items, fx: [],
+      eggs: 0, bones: [!!had[0], !!had[1], !!had[2]], items: items, fx: [],
       bugs: L.bugs.map((b, i) => ({ x0: b.x0, x1: b.x1, x: b.x0, dir: 1, ph: i * 1.7 })),
-      camX: 0, shown: 0, countTimer: 0, stars: 0, doneT: 0
+      camX: 0, shown: 0, countTimer: 0, stars: 0, doneT: 0, newCard: false, card: -1, cardBack: 'album', cardT: 0
     };
   }
   reset('map');
@@ -128,18 +132,57 @@
     return { x: VW * (col + 0.5 + (6 - inRow) / 2) / 6, y: row === 0 ? 112 : 214, r: 30 };
   }
 
+  // ---- Cartas ----
+  const CARD_W = 540, CARD_H = 290;
+  function sayCard(i) { const c = Cards.list[i]; say(c.name + '. ' + c.fact); }
+  function openCard(i, back) {
+    S.card = i; S.cardBack = back; S.cardT = 0; S.mode = 'card'; S.newCard = false;
+    save.seen[i] = true; persist();
+    sfx.bone(); sayCard(i);
+  }
+  function closeCard() {
+    try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { /* sem voz */ }
+    S.mode = S.cardBack;
+  }
+  const cardScale = () => Math.min(1, (VW - 40) / CARD_W);
+  // converte um toque na tela para a posição dentro da carta aberta
+  function cardLocal(px, py) { const k = cardScale(); return { x: (px - VW / 2) / k + CARD_W / 2, y: (py - VH / 2) / k + CARD_H / 2 }; }
+  const SPEAK_BTN = { x: CARD_W - 44, y: CARD_H - 42, r: 24 }, CLOSE_BTN = { x: CARD_W - 8, y: 8, r: 19 };
+  const albumBtn = () => ({ x: VW - 46, y: VH - 46, r: 26 });
+  function thumbRect(i) {
+    const b = levelBtn(i), w = Math.min(80, VW / 6 - 8);
+    return { x: b.x - w / 2, y: (b.y < 150 ? 104 : 212) - 46, w: w, h: 92 };
+  }
+
   // ---- Controles ----
   function press(px, py) {
     initAudio();
     if (S.mode === 'map') {
       if (hit(cornerBtn(), px, py)) { location.href = '../'; return; }
+      if (hit(albumBtn(), px, py)) { sfx.tap(); S.mode = 'album'; return; }
       for (let i = 0; i < Levels.length; i++) {
         if (hit(levelBtn(i), px, py)) { if (unlocked(i)) { sfx.tap(); reset('play', i); } else sfx.bump(); return; }
       }
       return;
     }
+    if (S.mode === 'album') {
+      if (hit(cornerBtn(), px, py)) { sfx.tap(); S.mode = 'map'; return; }
+      for (let i = 0; i < Levels.length; i++) {
+        const r = thumbRect(i);
+        if (px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h) { if (cardOpen(i)) openCard(i, 'album'); else sfx.bump(); return; }
+      }
+      return;
+    }
+    if (S.mode === 'card') {
+      if (S.cardT < 0.4) return;
+      const p = cardLocal(px, py);
+      if (hit(CLOSE_BTN, p.x, p.y)) { sfx.tap(); closeCard(); }
+      else if (p.x >= 0 && p.x <= CARD_W && p.y >= 0 && p.y <= CARD_H) sayCard(S.card); // tocar na carta repete a fala
+      else closeCard();
+      return;
+    }
     if (S.mode === 'done') {
-      if (S.doneT <= 1) return;
+      if (S.doneT <= 1 || S.newCard) return;
       const b = doneBtns();
       if (hit(b.map, px, py)) { sfx.tap(); reset('map'); }
       else if (hit(b.replay, px, py)) { sfx.tap(); reset('play', S.lv); }
@@ -175,7 +218,8 @@
   function update(dt) {
     S.fx.forEach(p => { p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 500 * dt; });
     S.fx = S.fx.filter(p => p.life > 0);
-    if (S.mode === 'map') { S.t += dt; S.camX = (S.t * 14) % 1500; return; }
+    if (S.mode === 'map' || S.mode === 'album') { S.t += dt; S.camX = (S.t * 14) % 1500; return; }
+    if (S.mode === 'card') { S.cardT += dt; return; }
     if (S.paused) return;
     S.t += dt;
 
@@ -185,7 +229,7 @@
     S.camX += (camTarget - S.camX) * Math.min(1, dt * 6);
 
     if (S.mode === 'count') { updateCount(dt); return; }
-    if (S.mode === 'done') { S.doneT += dt; return; }
+    if (S.mode === 'done') { S.doneT += dt; if (S.newCard && S.doneT > 2.2) openCard(S.lv, 'done'); return; }
 
     // bichinhos andando de um lado para o outro
     for (const b of S.bugs) {
@@ -265,7 +309,7 @@
       if (Math.abs(it.x - S.x) < HB_W / 2 + 14 && Math.abs(it.y - cy) < HB_H / 2 + 14) {
         it.got = true;
         if (it.kind === 'egg') { S.eggs++; sfx.egg(); burst(it.x, it.y, '#F4EFD8', 6); }
-        else { S.bones[it.i] = true; sfx.bone(); burst(it.x, it.y, '#FFE9A8', 12); }
+        else { S.bones[it.i] = true; save.bones[S.lv] = S.bones.slice(); persist(); sfx.bone(); burst(it.x, it.y, '#FFE9A8', 12); }
       }
     }
 
@@ -284,6 +328,7 @@
       S.stars = 1 + (S.eggs >= L.target ? 1 : 0) + (S.bones.every(Boolean) ? 1 : 0);
       S.mode = 'done'; S.doneT = 0;
       saveStars(S.lv, S.stars);
+      S.newCard = cardOpen(S.lv) && !save.seen[S.lv];
       sfx.win();
       burst(L.nestX, GY - 60, '#FFD76A', 24);
     }
@@ -519,10 +564,106 @@
       for (let k = 0; k < 3; k++) Art.drawStar(ctx, b.x - 20 + k * 20, b.y + b.r + 20, 9, k < st ? '#F2B705' : 'rgba(244,239,216,0.3)');
     }
     const h = cornerBtn(); disc(h, '#F4EFD8'); iconHome(h, '#3F6B3A');
+    const a = albumBtn(), fresh = Levels.some((l, i) => cardOpen(i) && !save.seen[i]);
+    pill(a.x - 104, a.y - 17, 84, 34);
+    ctx.font = '500 17px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#F1EBD8';
+    ctx.fillText(cardsOpen() + '/' + Levels.length, a.x - 68, a.y + 6);
+    disc(a, '#F4EFD8', fresh ? 2 + Math.sin(now * 5) * 2 : 0); iconCards(a, '#3F6B3A', '#F4EFD8');
+  }
+
+  function rrect(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+  }
+  function iconCards(b, color, paper) {
+    ctx.fillStyle = color; rrect(b.x - 5, b.y - 14, 17, 22, 3); ctx.fill();
+    ctx.fillStyle = paper; rrect(b.x - 11, b.y - 9, 17, 22, 3); ctx.fill();
+    ctx.strokeStyle = color; ctx.lineWidth = 2.5; rrect(b.x - 11, b.y - 9, 17, 22, 3); ctx.stroke();
+  }
+
+  function drawAlbum(now) {
+    ctx.fillStyle = 'rgba(31,42,36,0.6)'; ctx.fillRect(0, 0, VW, VH);
+    for (let i = 0; i < Levels.length; i++) {
+      const r = thumbRect(i);
+      if (cardOpen(i)) {
+        const fresh = !save.seen[i], g = fresh ? 2 + Math.sin(now * 5) * 2 : 0;
+        ctx.fillStyle = '#B89B5E'; rrect(r.x - 3 - g, r.y - 3 - g, r.w + 6 + g * 2, r.h + 6 + g * 2, 10); ctx.fill();
+        ctx.fillStyle = '#F1E7D0'; rrect(r.x, r.y, r.w, r.h, 8); ctx.fill();
+        const aw = r.w - 8;
+        Cards.drawAnimal(ctx, i, r.x + 4, r.y + (r.h - aw * 0.6) / 2, aw);
+      } else {
+        ctx.fillStyle = 'rgba(138,127,112,0.85)'; rrect(r.x, r.y, r.w, r.h, 8); ctx.fill();
+        Cards.drawAnimal(ctx, i, r.x + 8, r.y + 12, r.w - 16, '#6F665A'); // só a sombra do animal
+        const have = save.bones[i] || [];
+        for (let k = 0; k < 3; k++) Art.drawBone(ctx, r.x + r.w / 2 - 22 + k * 22, r.y + r.h - 16, 19, have[k] ? 1 : 0.25);
+      }
+    }
+    const m = cornerBtn(); disc(m, '#F4EFD8'); iconMap(m, '#3F6B3A');
+  }
+
+  function drawCard(now) {
+    const i = S.card, c = Cards.list[i], k = cardScale() * Math.min(1, 0.6 + S.cardT * 2.5);
+    ctx.fillStyle = 'rgba(20,28,24,0.7)'; ctx.fillRect(0, 0, VW, VH);
+    ctx.save();
+    ctx.translate(VW / 2, VH / 2); ctx.scale(k, k); ctx.translate(-CARD_W / 2, -CARD_H / 2);
+    ctx.fillStyle = '#B89B5E'; rrect(-4, -4, CARD_W + 8, CARD_H + 8, 18); ctx.fill();
+    ctx.fillStyle = '#F1E7D0'; rrect(0, 0, CARD_W, CARD_H, 14); ctx.fill();
+
+    // retrato do animal no lugar onde vivia
+    const px = 14, py = 14, pw = 286, ph = 196;
+    ctx.save(); rrect(px, py, pw, ph, 8); ctx.clip();
+    if (c.place === 'mar') {
+      ctx.fillStyle = '#7FB2C4'; ctx.fillRect(px, py, pw, ph);
+      ctx.fillStyle = '#5E97AD'; ctx.fillRect(px, py + ph * 0.62, pw, ph);
+      ctx.strokeStyle = '#B9D9E2'; ctx.lineWidth = 2; ctx.lineCap = 'round';
+      [[30, 34, 26], [150, 22, 34], [230, 44, 22]].forEach(w => { ctx.beginPath(); ctx.moveTo(px + w[0], py + w[1]); ctx.lineTo(px + w[0] + w[2], py + w[1]); ctx.stroke(); });
+      Cards.drawAnimal(ctx, i, px + 18, py + 30, 250);
+    } else if (c.place === 'ceu') {
+      ctx.fillStyle = '#BFDDEA'; ctx.fillRect(px, py, pw, ph);
+      ctx.fillStyle = '#F4F6F2';
+      [[60, 150, 34], [100, 158, 26], [220, 40, 30], [250, 46, 22]].forEach(w => { ctx.beginPath(); ctx.ellipse(px + w[0], py + w[1], w[2], w[2] * 0.4, 0, 0, 7); ctx.fill(); });
+      Cards.drawAnimal(ctx, i, px + 18, py + 22, 250);
+    } else {
+      ctx.fillStyle = '#DCE8E2'; ctx.fillRect(px, py, pw, ph);
+      ctx.fillStyle = '#C3D4CE';
+      ctx.beginPath(); ctx.moveTo(px, py + 150); ctx.lineTo(px + 60, py + 96); ctx.lineTo(px + 110, py + 124); ctx.lineTo(px + 180, py + 80); ctx.lineTo(px + pw, py + 140); ctx.lineTo(px + pw, py + ph); ctx.lineTo(px, py + ph); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#6F8B55'; ctx.fillRect(px, py + ph - 36, pw, 36);
+      Cards.drawAnimal(ctx, i, px + 18, py + ph - 28 - 137.5, 250);
+    }
+    ctx.restore();
+
+    // tamanho ao lado de uma criança
+    const sx = 312, sw = 214;
+    ctx.fillStyle = '#E4D6B4'; rrect(sx, 14, sw, 112, 8); ctx.fill();
+    const base = 14 + 96, ppm = Math.min(150 / c.len, 30), aw = c.len * ppm;
+    ctx.strokeStyle = '#9A8C6B'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(sx + 10, base + 1); ctx.lineTo(sx + sw - 10, base + 1); ctx.stroke();
+    Cards.drawChild(ctx, sx + 26, base, Math.max(6, 1.2 * ppm), '#B5503C');
+    Cards.drawAnimal(ctx, i, sx + 48, base - aw * 0.55, aw, '#4A3B2C');
+
+    // o que comia
+    ctx.fillStyle = { planta: '#D5DDB8', carne: '#EBCFC0', peixe: '#C5DDE6' }[c.food]; rrect(sx, 136, sw, 74, 8); ctx.fill();
+    Cards.drawFood(ctx, c.food, sx + sw / 2, 173, 1.5);
+
+    // nome (a voz lê o nome e a curiosidade)
+    ctx.font = '700 26px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#4A3B2C';
+    ctx.fillText(c.name, 14 + 143, 256);
+    disc(SPEAK_BTN, '#3F6B3A', Math.sin(now * 4) * 1.5);
+    ctx.fillStyle = '#F4EFD8';
+    ctx.beginPath(); ctx.moveTo(SPEAK_BTN.x - 12, SPEAK_BTN.y - 5); ctx.lineTo(SPEAK_BTN.x - 6, SPEAK_BTN.y - 5); ctx.lineTo(SPEAK_BTN.x + 1, SPEAK_BTN.y - 11); ctx.lineTo(SPEAK_BTN.x + 1, SPEAK_BTN.y + 11); ctx.lineTo(SPEAK_BTN.x - 6, SPEAK_BTN.y + 5); ctx.lineTo(SPEAK_BTN.x - 12, SPEAK_BTN.y + 5); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#F4EFD8'; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(SPEAK_BTN.x + 3, SPEAK_BTN.y, 6, -0.9, 0.9); ctx.stroke();
+    ctx.beginPath(); ctx.arc(SPEAK_BTN.x + 3, SPEAK_BTN.y, 11, -0.9, 0.9); ctx.stroke();
+    disc(CLOSE_BTN, '#4A3B2C');
+    ctx.strokeStyle = '#F4EFD8'; ctx.lineWidth = 3.5;
+    ctx.beginPath(); ctx.moveTo(CLOSE_BTN.x - 6, CLOSE_BTN.y - 6); ctx.lineTo(CLOSE_BTN.x + 6, CLOSE_BTN.y + 6); ctx.moveTo(CLOSE_BTN.x + 6, CLOSE_BTN.y - 6); ctx.lineTo(CLOSE_BTN.x - 6, CLOSE_BTN.y + 6); ctx.stroke();
+    ctx.restore();
   }
 
   function drawOverlays(now) {
     if (S.mode === 'map') { drawMap(now); return; }
+    if (S.mode === 'album') { drawAlbum(now); return; }
+    if (S.mode === 'card') { if (S.cardBack === 'album') drawAlbum(now); drawCard(now); return; }
     if (S.paused) {
       ctx.fillStyle = 'rgba(31,42,36,0.35)'; ctx.fillRect(0, 0, VW, VH);
       const p = { x: VW / 2, y: VH / 2, r: 46 + Math.sin(now * 4) * 3 };
@@ -543,7 +684,7 @@
         const appear = Math.max(0, Math.min(1, (S.doneT - i * 0.3) * 4));
         Art.drawStar(ctx, VW / 2 - 56 + i * 56, 96, 24 * (i < S.stars ? appear : 1), i < S.stars ? '#F2B705' : 'rgba(31,42,36,0.35)');
       }
-      if (S.doneT > 1) {
+      if (S.doneT > 1 && !S.newCard) {
         const b = doneBtns();
         disc(b.map, '#F4EFD8'); iconMap(b.map, '#3F6B3A');
         disc(b.replay, '#F4EFD8'); iconReplay(b.replay, '#3F6B3A');
@@ -561,7 +702,7 @@
     drawWorld();
     ctx.restore();
     ferns(1.25, 330, VH + 6, 96, T.fernFront, 21);
-    if (S.mode !== 'map') drawHud();
+    if (S.mode === 'play' || S.mode === 'count' || S.mode === 'done' || (S.mode === 'card' && S.cardBack === 'done')) drawHud();
     drawOverlays(now);
   }
 
@@ -578,5 +719,5 @@
   requestAnimationFrame(frame);
 
   // usado só para testes automáticos
-  window.DinoTest = { state: () => S, level: () => L, update: update, press: press, release: release, reset: reset, levelBtn: levelBtn, doneBtns: doneBtns };
+  window.DinoTest = { state: () => S, save: () => save, openCard: openCard, thumbRect: thumbRect, level: () => L, update: update, press: press, release: release, reset: reset, levelBtn: levelBtn, doneBtns: doneBtns };
 })();
