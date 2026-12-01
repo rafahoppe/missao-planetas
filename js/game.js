@@ -18,7 +18,9 @@
       if (s && s.stars) return s;
     } catch (e) { /* sem progresso salvo */ }
     return null;
-  })() || { stars: [], best: [], fails: [], seen: [], tut: {}, sound: true };
+  })() || blank(true);
+
+  function blank(sound) { return { stars: [], best: [], fails: [], seen: [], tut: {}, sound: sound, time: 0, plays: 0 }; }
 
   function persist() { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) { /* armazenamento indisponível */ } }
   function current() { var n = 0; while (n < LV.length && save.stars[n] > 0) n++; return n; }
@@ -247,6 +249,8 @@
     var base = LV[i], extra = Math.min(save.fails[i] || 0, 5) * 2;   // uma ajudinha depois de cada tentativa perdida
     var lv = Object.assign({}, base, { moves: base.moves + extra });
     lvIdx = i;
+    save.plays = (save.plays || 0) + 1;
+    persist();
     game = new E.Game(lv, ((Date.now() ^ (i * 7919)) >>> 0) || 1);
     closeModal();
     show('game');
@@ -545,6 +549,55 @@
     openModal(h + '</div><div class="btns">' + btn('close', 'i-close', 'Fechar') + '</div>');
   }
 
+  /* ---------- Painel dos pais ---------- */
+  // Conta o tempo só enquanto uma fase está aberta e a tela está visível.
+  setInterval(function () {
+    if (!game || document.hidden) return;
+    save.time = (save.time || 0) + 1;
+    if (save.time % 15 === 0) persist();
+  }, 1000);
+
+  var gateAnswer = 0;
+  function showGate() {
+    var a = 3 + Math.floor(Math.random() * 7), b = 3 + Math.floor(Math.random() * 7), opts = [a * b];
+    gateAnswer = a * b;
+    while (opts.length < 4) {
+      var v = gateAnswer + (Math.floor(Math.random() * 13) - 6);
+      if (v > 0 && opts.indexOf(v) < 0) opts.push(v);
+    }
+    opts.sort(function () { return Math.random() - 0.5; });
+    openModal('<h2>' + use('i-parents', 'line') + 'Só para adultos</h2><div class="tutText">Quanto é ' + a + ' × ' + b + '?</div><div class="answers">' +
+      opts.map(function (o) { return '<button class="tbtn" data-act="gate" data-arg="' + o + '">' + o + '</button>'; }).join('') +
+      '</div><div class="btns">' + btn('close', 'i-close', 'Fechar') + '</div>');
+  }
+
+  function playTime() {
+    var m = Math.round((save.time || 0) / 60), h = Math.floor(m / 60);
+    return h ? h + ' h ' + (m % 60) + ' min' : m + ' min';
+  }
+
+  function showParents(confirming) {
+    var done = current(), stars = 0, cards = 0, fails = 0, hard = -1, i;
+    for (i = 0; i < LV.length; i++) {
+      stars += save.stars[i] || 0;
+      fails += save.fails[i] || 0;
+      if ((save.fails[i] || 0) > 0 && (hard < 0 || save.fails[i] > save.fails[hard])) hard = i;
+    }
+    for (i = 0; i < CARDS.length; i++) if (cardOpen(i)) cards++;
+    function stat(v, label) { return '<div class="stat"><b>' + v + '</b><span>' + label + '</span></div>'; }
+    openModal('<h2>' + use('i-parents', 'line') + 'Painel dos pais</h2><div class="stats">' +
+      stat(done + '/' + LV.length, 'Fases concluídas') + stat(stars + '/' + LV.length * 3, 'Estrelas') +
+      stat(cards + '/' + CARDS.length, 'Cartas de planetas') + stat(playTime(), 'Tempo jogando') +
+      stat(save.plays || 0, 'Partidas iniciadas') + stat(fails, 'Tentativas perdidas') + '</div>' +
+      '<div class="note">' + (hard < 0 ? 'Nenhuma fase perdida até agora.' :
+        'Fase mais difícil até agora: fase ' + (hard + 1) + ' (' + save.fails[hard] + (save.fails[hard] === 1 ? ' tentativa perdida' : ' tentativas perdidas') + ').') + '</div>' +
+      (confirming
+        ? '<div class="note" style="color:#fff">Apagar fases, estrelas, cartas e tempo de jogo? Não dá para desfazer.</div>' +
+          '<div class="btnrow"><button class="tbtn" data-act="parents">Cancelar</button><button class="tbtn danger" data-act="resetYes">Sim, apagar tudo</button></div>'
+        : '<div class="btnrow"><button class="tbtn danger" data-act="resetAsk">Zerar progresso</button></div>') +
+      '<div class="btns">' + btn('close', 'i-close', 'Fechar') + '</div>');
+  }
+
   var TUT_ART = {
     rocket: use('k0') + use('k0') + use('k0') + use('k0') + use('i-arrow', 'line') + '<span class="combo">' + use('k0') + use('rocket', 'badge') + '</span>',
     rainbow: use('k1') + use('k1') + use('k1') + use('k1') + use('k1') + use('i-arrow', 'line') + use('rainbow'),
@@ -580,6 +633,15 @@
         else { closeModal(); renderMap(); }
         break;
       case 'close': closeModal(); break;
+      case 'gate': if (+arg === gateAnswer) showParents(false); else closeModal(); break;
+      case 'parents': showParents(false); break;
+      case 'resetAsk': showParents(true); break;
+      case 'resetYes':
+        save = blank(save.sound);
+        persist();
+        closeModal();
+        renderMap();
+        break;
     }
   }
 
@@ -595,6 +657,7 @@
     else showCard(+b.getAttribute('data-card'), 'close');
   });
   $('btnAlbum').addEventListener('click', function () { sfx.tap(); showAlbum(); });
+  $('btnParents').addEventListener('click', function () { sfx.tap(); showGate(); });
   $('btnPause').addEventListener('click', pauseMenu);
   $('btnSound').addEventListener('click', toggleSound);
   $('btnSoundMap').addEventListener('click', toggleSound);
