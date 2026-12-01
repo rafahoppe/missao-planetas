@@ -82,6 +82,24 @@
   @keyframes starIn { from { transform: scale(0) rotate(-180deg); opacity: 0; } }
   .confetti { position: absolute; top: -20px; width: 14px; height: 14px; border-radius: 4px; animation: fall linear infinite; }
   @keyframes fall { to { transform: translateY(110vh) rotate(720deg); } }
+
+  /* Painel dos pais (é a única parte com texto de verdade) */
+  #btnParents { position: absolute; top: max(12px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); width: 48px; height: 48px; border-radius: 50%; border: 3px solid #5D727D; background: #16222B; padding: 9px; }
+  #btnParents svg { width: 100%; height: 100%; display: block; }
+  #modal { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(8, 13, 17, .8); z-index: 6; padding: 12px; }
+  #modal.open { display: flex; }
+  .sheet { background: #12222E; color: #F4EFD8; border: 3px solid #F4EFD8; border-radius: 20px; padding: 16px 20px; width: min(480px, 100%); max-height: 100%; overflow: auto; touch-action: pan-y; }
+  .sheet h2 { margin: 0 0 10px; font-size: 20px; }
+  .sheet table { width: 100%; border-collapse: collapse; font-size: 15px; margin-bottom: 12px; }
+  .sheet td { padding: 6px 6px 6px 0; border-top: 1px solid #243846; }
+  .sheet tr:first-child td { border-top: 0; }
+  .sheet td.n { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .gateQ { font-size: 26px; font-weight: 800; margin: 6px 0 14px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .tbtn { flex: 1 1 auto; font: inherit; font-size: 15px; font-weight: 700; color: #F4EFD8; background: #243846; border: 2px solid #3B4A57; border-radius: 12px; padding: 10px 14px; min-height: 44px; }
+  .tbtn.on { background: #2F6FD6; border-color: #FFFFFF; }
+  .tbtn.danger { background: #8E2F22; border-color: #E5533D; }
+  .note { font-size: 13px; color: #B9C6CC; margin: 8px 0 0; }
 </style>
 </head>
 <body>
@@ -113,6 +131,7 @@
 </div>
 
 <div class="overlay" id="start">
+  <button id="btnParents" aria-label="Painel dos pais"><svg viewBox="0 0 24 24" fill="none" stroke="#F4EFD8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20v-1a6 6 0 0 1 12 0v1M16.500 11a2.500 2.500 0 1 0 0-5M21 20v-1a5 5 0 0 0-3.500-4.800"/></svg></button>
   <div class="title" id="title"></div>
   <div id="total" aria-label="Estrelas ganhas"><svg viewBox="0 0 24 24"><polygon points="12,1 15,9 23,9 17,14 19,22 12,17 5,22 7,14 1,9 9,9" fill="#F2B705"/></svg><span id="totalN">0</span></div>
   <button class="play" id="go" aria-label="Jogar"><svg viewBox="0 0 24 24"><path d="M8 5l12 7-12 7z" fill="#fff" stroke="#fff" stroke-width="2.500" stroke-linejoin="round"/></svg></button>
@@ -126,6 +145,8 @@
   </div>
   <button class="play" id="again" aria-label="Próxima rodada"><svg viewBox="0 0 24 24"><path d="M8 5l12 7-12 7z" fill="#fff" stroke="#fff" stroke-width="2.500" stroke-linejoin="round"/></svg></button>
 </div>
+
+<div id="modal"></div>
 
 <script>
 'use strict';
@@ -243,18 +264,20 @@ function lock() {
 function finishClear() {
   clearRows.forEach(function (y) { grid.splice(y, 1); grid.unshift(new Array(COLS).fill(null)); });
   var before = Math.floor(lines / LINES_PER_STAR);
+  save.lines = (save.lines || 0) + clearRows.length;
   lines = Math.min(lines + clearRows.length, LINES_PER_STAR * 3);
   clearRows = [];
   var got = Math.floor(lines / LINES_PER_STAR);
   if (got > before) sfx.star();
-  if (got > (save.stars[round] || 0)) { save.stars[round] = got; persist(); }
+  if (got > (save.stars[round] || 0)) save.stars[round] = got;
+  persist();
   drawStars();
   if (lines >= LINES_PER_STAR * 3) { state = 'win'; setTimeout(showWin, 500); }
   else { state = 'play'; spawn(); }
 }
 function startRound() {
   grid = newGrid(); lines = 0; parts = [];
-  speed = Math.max(420, 900 - round * 80);
+  speed = save.calm ? 900 : Math.max(420, 900 - round * 80);
   nextIdx = pick(); drawStars(); state = 'play'; spawn();
 }
 
@@ -410,7 +433,9 @@ window.addEventListener('keydown', function (e) {
 });
 
 var muteBtn = document.getElementById('mute');
-muteBtn.addEventListener('click', function () { muted = !muted; muteBtn.classList.toggle('off', muted); });
+function syncMute() { muted = save.sound === false; muteBtn.classList.toggle('off', muted); }
+muteBtn.addEventListener('click', function () { save.sound = muted; persist(); syncMute(); });
+syncMute();
 
 /* ---------- telas ---------- */
 var titleEl = document.getElementById('title'), tcols = SHAPES.map(function (s) { return s.col; });
@@ -418,7 +443,8 @@ var titleEl = document.getElementById('title'), tcols = SHAPES.map(function (s) 
   if (ch === '|') { titleEl.insertAdjacentHTML('beforeend', '<i></i>'); return; }
   titleEl.insertAdjacentHTML('beforeend', '<span style="background:' + tcols[(i * 3) % tcols.length] + ';animation-delay:' + (i * 0.08) + 's">' + ch + '</span>');
 });
-document.getElementById('totalN').textContent = totalStars();
+function showTotal() { document.getElementById('totalN').textContent = totalStars(); }
+showTotal();
 function begin() {
   if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { ac = null; } }
   if (ac && ac.state === 'suspended') ac.resume();
@@ -436,6 +462,44 @@ function showWin() {
   }
   w.hidden = false; sfx.win();
 }
+
+/* ---------- painel dos pais ---------- */
+var modal = document.getElementById('modal'), gateAnswer = 0;
+function openModal(html) { modal.innerHTML = '<div class="sheet">' + html + '</div>'; modal.classList.add('open'); }
+function closeModal() { modal.classList.remove('open'); modal.innerHTML = ''; }
+function showGate() {
+  var a = 12 + Math.floor(Math.random() * 7), b = 6 + Math.floor(Math.random() * 4);
+  gateAnswer = a * b;
+  var opts = [gateAnswer, gateAnswer + 10, gateAnswer - b].sort(function () { return Math.random() - 0.5; });
+  openModal('<h2>Só para adultos</h2><div class="gateQ">Quanto é ' + a + ' × ' + b + '?</div><div class="row">' +
+    opts.map(function (o) { return '<button class="tbtn" data-act="gateAns" data-arg="' + o + '">' + o + '</button>'; }).join('') + '</div>');
+}
+function showParents(confirming) {
+  var done = save.stars.filter(function (n) { return n >= 3; }).length;
+  openModal('<h2>Painel dos pais</h2><table>' +
+    '<tr><td>Rodadas completas</td><td class="n">' + done + '</td></tr>' +
+    '<tr><td>Estrelas ganhas</td><td class="n">' + totalStars() + '</td></tr>' +
+    '<tr><td>Linhas completadas</td><td class="n">' + (save.lines || 0) + '</td></tr></table>' +
+    (confirming
+      ? '<p class="note">Apagar as estrelas e a contagem de linhas deste jogo? Não dá para desfazer.</p><div class="row"><button class="tbtn" data-act="parents">Cancelar</button><button class="tbtn danger" data-act="resetYes">Sim, apagar tudo</button></div>'
+      : '<div class="row"><button class="tbtn' + (muted ? '' : ' on') + '" data-act="sound">Som: ' + (muted ? 'desligado' : 'ligado') + '</button>' +
+        '<button class="tbtn' + (save.calm ? ' on' : '') + '" data-act="calm">Velocidade sempre calma: ' + (save.calm ? 'sim' : 'não') + '</button></div>' +
+        '<p class="note">Sem a velocidade calma, as peças caem um pouco mais rápido a cada rodada completa.</p>' +
+        '<div class="row"><button class="tbtn danger" data-act="resetAsk">Zerar progresso</button><button class="tbtn" data-act="close">Fechar</button></div>'));
+}
+document.getElementById('btnParents').addEventListener('click', showGate);
+modal.addEventListener('click', function (e) {
+  var el = e.target.closest('[data-act]'); if (!el) return;
+  switch (el.dataset.act) {
+    case 'gateAns': if (+el.dataset.arg === gateAnswer) showParents(false); else closeModal(); break;
+    case 'parents': showParents(false); break;
+    case 'sound': save.sound = muted; persist(); syncMute(); showParents(false); break;
+    case 'calm': save.calm = !save.calm; persist(); showParents(false); break;
+    case 'resetAsk': showParents(true); break;
+    case 'resetYes': save.stars = []; save.lines = 0; round = 0; persist(); showTotal(); closeModal(); break;
+    case 'close': closeModal(); break;
+  }
+});
 </script>
 </body>
 </html>
