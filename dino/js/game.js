@@ -28,12 +28,24 @@
   };
 
   let VW = 640, scale = 1;
+  // O jogo é sempre deitado. Com o celular em pé (ou com a rotação travada), a tela do jogo é
+  // desenhada girada: é só virar o aparelho de lado, sem depender do giro automático do Android.
+  let portrait = false;
   function resize() {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    cv.width = Math.round(window.innerWidth * dpr);
-    cv.height = Math.round(window.innerHeight * dpr);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2), iw = window.innerWidth, ih = window.innerHeight;
+    portrait = ih > iw;
+    const w = portrait ? ih : iw, h = portrait ? iw : ih;
+    cv.style.width = w + 'px'; cv.style.height = h + 'px';
+    cv.style.transform = portrait ? 'translateX(' + iw + 'px) rotate(90deg)' : 'none';
+    cv.width = Math.round(w * dpr);
+    cv.height = Math.round(h * dpr);
     scale = cv.height / VH;
     VW = cv.width / scale;
+  }
+  // posição do toque em unidades de jogo, já desfazendo o giro
+  function touchPos(e) {
+    const iw = window.innerWidth, ih = window.innerHeight;
+    return portrait ? [e.clientY / ih * VW, (iw - e.clientX) / iw * VH] : [e.clientX / iw * VW, e.clientY / ih * VH];
   }
   window.addEventListener('resize', resize);
   resize();
@@ -198,7 +210,7 @@
     S.holding = true; S.buffer = 0.14;
   }
   function release() { S.holding = false; }
-  cv.addEventListener('pointerdown', e => { e.preventDefault(); press(e.clientX / window.innerWidth * VW, e.clientY / window.innerHeight * VH); });
+  cv.addEventListener('pointerdown', e => { e.preventDefault(); const p = touchPos(e); press(p[0], p[1]); });
   window.addEventListener('pointerup', release);
   window.addEventListener('pointercancel', release);
   window.addEventListener('keydown', e => { if ((e.code === 'Space' || e.code === 'ArrowUp') && !e.repeat && S.mode === 'play') { e.preventDefault(); press(VW / 2, VH / 2); } });
