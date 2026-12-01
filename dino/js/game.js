@@ -1,5 +1,6 @@
-/* Volta ao Ninho. O filhote corre sozinho; tocar na tela faz pular
-   (segurar o dedo = pulo mais alto). Não existe "perder": cair no riacho só volta um pouco. */
+/* Volta ao Ninho. O Arthur comanda o filhote: setas para andar para trás e para a frente (lado esquerdo
+   da tela) e botão de pular (lado direito; segurar o dedo = pulo mais alto).
+   Não existe "perder": cair no riacho só volta um pouco. */
 'use strict';
 (() => {
   const cv = document.getElementById('game');
@@ -11,7 +12,9 @@
   const GRAV = 1700;
   const JUMP = 600;          // impulso do pulo
   const MIN_HOLD = 0.12;     // tempo mínimo de subida, mesmo com toque bem curto
+  const PAD_JUMP = 820;      // impulso da folha-trampolim
   const JUMP_CUT = 220;      // ao soltar o dedo, a subida é limitada a isto
+  const FLY_UP = 74;         // altura em que os pterossauros voam
   const HB_W = 30, HB_H = 44; // "corpo" do filhote para colisões
   const DINO_SCALE = 0.6;
   const NUMBERS = ['um', 'dois', 'três', 'quatro', 'cinco', 'seis', 'sete', 'oito', 'nove', 'dez',
@@ -24,7 +27,11 @@
     pantano: { sky: '#EFE0C8', sun: '#F6C98F', mount: '#D6C3AA', far: '#A9A27E', near: '#6C6F47', water: '#4E6B58', wave: '#8FAE96',
       dirt: '#4A3D2B', grass: '#6F7A35', stone: '#5F503C', rock: '#8C8272', rockDark: '#6E6557', fernBack: '#566B2E', fernFront: '#39431F', button: '#6C6F47' },
     costa: { sky: '#B7C3DA', sun: '#F4F1E4', mount: '#93A1BF', far: '#66789A', near: '#3F4F6B', water: '#2C4A6B', wave: '#6F8FB3',
-      dirt: '#3C3842', grass: '#4B6A5A', stone: '#55505E', rock: '#7F7C8A', rockDark: '#5F5C6B', fernBack: '#3A5A4E', fernFront: '#24343A', button: '#3F4F6B' }
+      dirt: '#3C3842', grass: '#4B6A5A', stone: '#55505E', rock: '#7F7C8A', rockDark: '#5F5C6B', fernBack: '#3A5A4E', fernFront: '#24343A', button: '#3F4F6B' },
+    deserto: { sky: '#F2DEB8', sun: '#FBF0CF', mount: '#DDB98A', far: '#C79A62', near: '#A8743F', water: '#3F7F8A', wave: '#8FC0C4',
+      dirt: '#8A5E36', grass: '#C9A25A', stone: '#74502F', rock: '#B08A62', rockDark: '#8C6A48', fernBack: '#7F8B3A', fernFront: '#4A5A28', button: '#A8743F', sparse: true },
+    vulcao: { sky: '#5B4A55', sun: '#F2A65A', mount: '#3F3540', far: '#4A3F45', near: '#2F282E', water: '#D9541E', wave: '#F6A04A',
+      dirt: '#2B2629', grass: '#4A4046', stone: '#3A3337', rock: '#6A6068', rockDark: '#4A424A', fernBack: '#4F5A3F', fernFront: '#1F1B1E', button: '#B5503C', splash: '#F6A04A' }
   };
 
   let VW = 640, scale = 1;
@@ -64,6 +71,16 @@
   const unlocked = i => i === 0 || (save.stars[i - 1] || 0) > 0;
   function nextToPlay() { let i = 0; while (i < Levels.length - 1 && (save.stars[i] || 0) > 0) i++; return i; }
 
+  // ---- Controles: o que está sendo apertado agora ----
+  const touches = new Map();                    // dedo -> 'left' | 'right' | 'jump'
+  const keys = { left: false, right: false };   // teclado, para testar no computador
+  const test = { move: 0 };                     // usado só pelos testes automáticos
+  function moveInput() {
+    let l = keys.left, r = keys.right;
+    touches.forEach(v => { if (v === 'left') l = true; if (v === 'right') r = true; });
+    return test.move || ((r ? 1 : 0) - (l ? 1 : 0));
+  }
+
   // ---- Fase atual ----
   let L, T, surfaces, S;
   function loadLevel(i) {
@@ -76,6 +93,7 @@
   function reset(mode, lv) {
     if (lv == null) lv = S ? S.lv : nextToPlay();
     loadLevel(lv);
+    touches.clear(); test.move = 0;
     const items = [];
     L.eggs.forEach(e => items.push({ kind: 'egg', x: e[0], y: GY - e[1], got: false }));
     const had = save.bones[lv] || [];
@@ -83,9 +101,11 @@
     S = {
       mode: mode, lv: lv, paused: false, t: 0,
       x: 80, y: GY, vy: 0, onGround: true, sup: surfaces[0], coyote: 0, buffer: 0, holding: false,
-      jumped: false, jumpT: 0, blocked: false, respawn: 0, blink: 0, hitCool: 0, safeX: 80, phase: 0,
+      jumped: false, jumpT: 0, moved: false, moving: false, face: 1, blocked: false, respawn: 0, blink: 0, hitCool: 0, safeX: 80, phase: 0,
       eggs: 0, bones: [!!had[0], !!had[1], !!had[2]], items: items, fx: [],
       bugs: L.bugs.map((b, i) => ({ x0: b.x0, x1: b.x1, x: b.x0, dir: 1, ph: i * 1.7 })),
+      flyers: L.flyers.map((f, i) => ({ x0: f.x0, x1: f.x1, x: f.x0, dir: 1, ph: i * 2.3 })),
+      pads: L.pads.map(p => ({ x: p.x, w: p.w, squash: 0 })), bounce: false,
       camX: 0, shown: 0, countTimer: 0, stars: 0, doneT: 0, newCard: false, card: -1, cardBack: 'album', cardT: 0
     };
   }
@@ -138,10 +158,11 @@
     replay: { x: VW / 2, y: VH - 34, r: 24 },
     next: { x: VW / 2 + 84, y: VH - 34, r: 24 }
   });
+  const COLS = 7; // 7 colunas x 3 linhas = 21 fases
   function levelBtn(i) {
-    const row = Math.floor(i / 6), col = i % 6;
-    const inRow = row === 0 ? Math.min(6, Levels.length) : Levels.length - 6;
-    return { x: VW * (col + 0.5 + (6 - inRow) / 2) / 6, y: row === 0 ? 112 : 214, r: 30 };
+    const row = Math.floor(i / COLS), col = i % COLS;
+    const inRow = Math.min(COLS, Levels.length - row * COLS);
+    return { x: VW * (col + 0.5 + (COLS - inRow) / 2) / COLS, y: 64 + row * 82, r: 24 };
   }
 
   // ---- Cartas ----
@@ -162,8 +183,8 @@
   const SPEAK_BTN = { x: CARD_W - 44, y: CARD_H - 42, r: 24 }, CLOSE_BTN = { x: CARD_W - 8, y: 8, r: 19 };
   const albumBtn = () => ({ x: VW - 46, y: VH - 46, r: 26 });
   function thumbRect(i) {
-    const b = levelBtn(i), w = Math.min(80, VW / 6 - 8);
-    return { x: b.x - w / 2, y: (b.y < 150 ? 104 : 212) - 46, w: w, h: 92 };
+    const b = levelBtn(i), w = Math.min(74, VW / COLS - 8);
+    return { x: b.x - w / 2, y: b.y - 28, w: w, h: 72 };
   }
 
   // ---- Controles ----
@@ -207,15 +228,37 @@
       return;
     }
     if (hit(pauseBtn(), px, py)) { S.paused = true; return; }
-    S.holding = true; S.buffer = 0.14;
+    return moveRole(px) || 'jump';
   }
+  // lado esquerdo da tela anda (seta de voltar ou seta de ir); o resto da tela pula
+  function moveRole(px) { return px < VW * 0.45 ? (px < 94 ? 'left' : 'right') : null; }
+  function startJump() { S.holding = true; S.buffer = 0.14; }
   function release() { S.holding = false; }
-  cv.addEventListener('pointerdown', e => { e.preventDefault(); const p = touchPos(e); press(p[0], p[1]); });
-  window.addEventListener('pointerup', release);
-  window.addEventListener('pointercancel', release);
-  window.addEventListener('keydown', e => { if ((e.code === 'Space' || e.code === 'ArrowUp') && !e.repeat && S.mode === 'play') { e.preventDefault(); press(VW / 2, VH / 2); } });
-  window.addEventListener('keyup', e => { if (e.code === 'Space' || e.code === 'ArrowUp') release(); });
-  document.addEventListener('visibilitychange', () => { if (document.hidden && S.mode === 'play') S.paused = true; });
+  cv.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    const p = touchPos(e), role = press(p[0], p[1]);
+    if (role) { touches.set(e.pointerId, role); if (role === 'jump') startJump(); }
+  });
+  cv.addEventListener('pointermove', e => { // deslizar o dedo de uma seta para a outra troca o sentido
+    const role = touches.get(e.pointerId);
+    if (role === 'left' || role === 'right') { const m = moveRole(touchPos(e)[0]); if (m) touches.set(e.pointerId, m); }
+  });
+  function pointerEnd(e) { if (touches.get(e.pointerId) === 'jump') release(); touches.delete(e.pointerId); }
+  window.addEventListener('pointerup', pointerEnd);
+  window.addEventListener('pointercancel', pointerEnd);
+  window.addEventListener('keydown', e => {
+    if (e.code === 'ArrowLeft') keys.left = true;
+    else if (e.code === 'ArrowRight') keys.right = true;
+    else if ((e.code === 'Space' || e.code === 'ArrowUp') && !e.repeat && S.mode === 'play' && !S.paused) startJump();
+    else return;
+    e.preventDefault();
+  });
+  window.addEventListener('keyup', e => {
+    if (e.code === 'ArrowLeft') keys.left = false;
+    else if (e.code === 'ArrowRight') keys.right = false;
+    else if (e.code === 'Space' || e.code === 'ArrowUp') release();
+  });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { touches.clear(); keys.left = keys.right = false; if (S.mode === 'play') S.paused = true; } });
 
   // ---- Efeitos ----
   function burst(x, y, color, n, up) {
@@ -235,7 +278,7 @@
     if (S.paused) return;
     S.t += dt;
 
-    let camTarget = S.x - VW * 0.28;
+    let camTarget = S.x - VW * 0.38;
     if (S.mode === 'count' || S.mode === 'done') camTarget = L.nestX + 40 - VW * 0.5;
     camTarget = Math.max(0, Math.min(L.end - VW, camTarget));
     S.camX += (camTarget - S.camX) * Math.min(1, dt * 6);
@@ -248,6 +291,11 @@
       const k = 0.5 + 0.5 * Math.sin(S.t * 0.9 + b.ph), nx = b.x0 + (b.x1 - b.x0) * k;
       b.dir = nx >= b.x ? 1 : -1; b.x = nx;
     }
+    for (const f of S.flyers) {
+      const k = 0.5 + 0.5 * Math.sin(S.t * 1.1 + f.ph), nx = f.x0 + (f.x1 - f.x0) * k;
+      f.dir = nx >= f.x ? 1 : -1; f.x = nx;
+    }
+    for (const p of S.pads) if (p.squash > 0) p.squash = Math.max(0, p.squash - dt * 3);
 
     if (S.blink > 0) S.blink -= dt;
     if (S.hitCool > 0) S.hitCool -= dt;
@@ -260,28 +308,42 @@
       return;
     }
     S.buffer -= dt; S.coyote -= dt;
-    S.phase += dt * 14;
 
-    // corrida para a frente, parando em pedras
-    let nx = S.x + L.speed * dt;
+    // o filhote só anda enquanto uma seta está apertada; pedras param o caminho dos dois lados
+    const mv = moveInput();
+    S.moving = mv !== 0;
+    if (mv) { S.face = mv; S.moved = true; S.phase += dt * 14; }
+    let nx = Math.max(20, S.x + mv * L.speed * dt);
     const wasBlocked = S.blocked;
     S.blocked = false;
     if (S.y > GY + 2) nx = S.x; // caindo no riacho
     else {
       for (const r of L.rocks) {
-        if (S.y > GY - r.h + 3 && S.x < r.x && nx + HB_W / 2 > r.x) { nx = r.x - HB_W / 2; S.blocked = true; }
+        if (S.y <= GY - r.h + 3) continue;
+        if (S.x < r.x && nx + HB_W / 2 > r.x) { nx = r.x - HB_W / 2; S.blocked = true; }
+        else if (S.x > r.x + r.w && nx - HB_W / 2 < r.x + r.w) nx = r.x + r.w + HB_W / 2;
       }
     }
     if (S.blocked && !wasBlocked) sfx.bump();
 
     if (S.onGround && !(nx >= S.sup.x0 - 6 && nx <= S.sup.x1 + 6)) { S.onGround = false; S.coyote = 0.1; }
+    if (S.onGround && S.sup.ground) {
+      for (const p of S.pads) {
+        if (nx >= p.x && nx <= p.x + p.w) { // pisou na folha-trampolim: sobe sozinho, bem alto
+          S.vy = -PAD_JUMP; S.onGround = false; S.coyote = 0; S.buffer = 0; S.bounce = true; S.jumped = true; p.squash = 1;
+          tone(260, 0.28, 'sine', 0.12, 2.6);
+          break;
+        }
+      }
+    }
     if (S.buffer > 0 && (S.onGround || S.coyote > 0)) {
+      S.bounce = false;
       S.vy = -JUMP; S.onGround = false; S.coyote = 0; S.buffer = 0; S.jumped = true; S.jumpT = 0; sfx.jump();
     }
     if (!S.onGround) {
       S.vy += GRAV * dt;
       S.jumpT += dt;
-      if (!S.holding && S.jumpT > MIN_HOLD && S.vy < -JUMP_CUT) S.vy = -JUMP_CUT; // toque rapidinho ainda dá um pulo que atravessa o riacho
+      if (!S.bounce && !S.holding && S.jumpT > MIN_HOLD && S.vy < -JUMP_CUT) S.vy = -JUMP_CUT; // toque rapidinho ainda dá um pulo que atravessa o riacho
       const ny = S.y + S.vy * dt;
       let land = null;
       if (S.vy >= 0) {
@@ -289,14 +351,14 @@
           if (nx >= s.x0 - 6 && nx <= s.x1 + 6 && S.y <= s.y + 0.5 && ny >= s.y && (!land || s.y < land.y)) land = s;
         }
       }
-      if (land) { S.y = land.y; S.vy = 0; S.onGround = true; S.sup = land; }
+      if (land) { S.y = land.y; S.vy = 0; S.onGround = true; S.sup = land; S.bounce = false; }
       else S.y = ny;
     }
     S.x = nx;
-    if (S.onGround && S.sup.ground && S.x < S.sup.x1 - 60) S.safeX = S.x;
+    if (S.onGround && S.sup.ground && S.x < S.sup.x1 - 60 && S.x > S.sup.x0 + 40) S.safeX = S.x;
 
     if (S.y > GY + 70) {
-      burst(S.x, GY + 30, '#BFE0E6', 14, true);
+      burst(S.x, GY + 30, T.splash || '#BFE0E6', 14, true);
       sfx.splash(); S.respawn = 0.7;
       return;
     }
@@ -305,10 +367,23 @@
     if (S.hitCool <= 0) {
       for (const b of S.bugs) {
         if (Math.abs(b.x - S.x) < 24 && S.y > GY - 20) {
-          const floor = S.onGround && S.sup.ground ? S.sup.x0 + 20 : -1e9;
-          S.x = Math.max(floor, S.x - 90);
+          const onSeg = S.onGround && S.sup.ground, lo = onSeg ? S.sup.x0 + 20 : 20, hi = onSeg ? S.sup.x1 - 20 : 1e9;
+          S.x = Math.max(lo, Math.min(hi, S.x + (S.x <= b.x ? -90 : 90))); // empurra para o lado de onde ele veio
           S.blink = 0.8; S.hitCool = 0.5; S.hits = (S.hits || 0) + 1;
           sfx.bump(); burst(b.x, GY - 14, '#F4EFD8', 6);
+          break;
+        }
+      }
+    }
+
+    // pular em cima de um pterossauro também empurra para trás: debaixo dele é só passar correndo
+    if (S.hitCool <= 0) {
+      for (const f of S.flyers) {
+        const up = GY - S.y;
+        if (Math.abs(f.x - S.x) < 24 && up > 18 && up < 86) {
+          S.x = Math.max(20, S.x + (S.x <= f.x ? -90 : 90)); S.vy = Math.max(S.vy, 0);
+          S.blink = 0.8; S.hitCool = 0.5; S.hits = (S.hits || 0) + 1;
+          sfx.bump(); burst(f.x, GY - FLY_UP, '#F4EFD8', 6);
           break;
         }
       }
@@ -325,7 +400,7 @@
       }
     }
 
-    if (S.onGround && S.x >= L.nestX - 90) { S.mode = 'count'; S.countTimer = 0.9; S.shown = 0; }
+    if (S.onGround && S.x >= L.nestX - 90) { S.mode = 'count'; S.countTimer = 0.9; S.shown = 0; S.face = 1; S.moving = false; }
   }
 
   function updateCount(dt) {
@@ -397,9 +472,9 @@
       [[0, 228], [90, 148], [150, 188], [250, 114], [290, 126], [400, 208], [520, 168], [680, 228]].forEach(p => ctx.lineTo(ox + p[0], p[1]));
       ctx.lineTo(ox + 680, VH); ctx.closePath(); ctx.fill();
     }
-    pines(0.2, 170, 262, 110, 50, T.far, 3);
+    pines(0.2, T.sparse ? 430 : 170, 262, 110, 50, T.far, 3);
     hills(0.2, 252, 8, T.far);
-    pines(0.45, 260, 276, 150, 50, T.near, 11);
+    if (!T.sparse) pines(0.45, 260, 276, 150, 50, T.near, 11);
     hills(0.45, 268, 6, T.near);
   }
 
@@ -454,8 +529,11 @@
       ctx.beginPath(); ctx.moveTo(r.x + r.w - 12, t + 4); ctx.lineTo(r.x + r.w, t + 12); ctx.lineTo(r.x + r.w + 4, GY + 2); ctx.lineTo(r.x + r.w - 8, GY + 2); ctx.closePath(); ctx.fill();
     }
 
+    for (const p of S.pads) if (p.x + p.w > x0 && p.x < x1) Art.drawPad(ctx, p.x, p.w, GY, p.squash);
+
     drawNest();
 
+    for (const f of S.flyers) if (f.x > x0 && f.x < x1) Art.drawFlyer(ctx, f.x, GY - FLY_UP + Math.sin(S.t * 3 + f.ph) * 3, f.dir, S.t);
     for (const b of S.bugs) if (b.x > x0 && b.x < x1) Art.drawBug(ctx, b.x, GY, b.dir, S.t);
 
     // ovos e ossos
@@ -478,7 +556,7 @@
         ctx.beginPath(); ctx.ellipse(S.x, S.y + 2, 20, 4, 0, 0, 7); ctx.fill();
       }
       Art.drawBaby(ctx, S.x, S.y, DINO_SCALE, {
-        phase: S.phase, run: !still, air: !S.onGround,
+        phase: S.phase, run: !still && S.moving, air: !S.onGround, flip: S.face < 0,
         eyesClosed: S.mode === 'done' && Math.sin(S.doneT * 3) > 0.6
       });
     }
@@ -569,11 +647,11 @@
       const b = levelBtn(i), th = THEMES[Levels[i].theme], open = unlocked(i), st = save.stars[i] || 0;
       if (!open) { disc(b, 'rgba(31,42,36,0.75)'); iconLock(b, '#8FA39A'); continue; }
       const grow = i === current && st === 0 ? 3 + Math.sin(now * 5) * 3 : 0;
-      disc(b, th.button, grow + 5);
+      disc(b, th.button, grow + 4);
       disc(b, '#F4EFD8', grow);
-      ctx.font = '500 28px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = th.button;
-      ctx.fillText(String(i + 1), b.x, b.y + 10);
-      for (let k = 0; k < 3; k++) Art.drawStar(ctx, b.x - 20 + k * 20, b.y + b.r + 20, 9, k < st ? '#F2B705' : 'rgba(244,239,216,0.3)');
+      ctx.font = '500 22px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = th.button;
+      ctx.fillText(String(i + 1), b.x, b.y + 8);
+      for (let k = 0; k < 3; k++) Art.drawStar(ctx, b.x - 15 + k * 15, b.y + b.r + 15, 7, k < st ? '#F2B705' : 'rgba(244,239,216,0.3)');
     }
     const h = cornerBtn(); disc(h, '#F4EFD8'); iconHome(h, '#3F6B3A');
     const a = albumBtn(), fresh = Levels.some((l, i) => cardOpen(i) && !save.seen[i]);
@@ -581,6 +659,25 @@
     ctx.font = '500 17px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#F1EBD8';
     ctx.fillText(cardsOpen() + '/' + Levels.length, a.x - 68, a.y + 6);
     disc(a, '#F4EFD8', fresh ? 2 + Math.sin(now * 5) * 2 : 0); iconCards(a, '#3F6B3A', '#F4EFD8');
+  }
+
+  // Setas de andar (esquerda) e botão de pular (direita). Piscam para ensinar: a seta de ir no começo
+  // da primeira fase, e o botão de pular quando o filhote está parado numa pedra.
+  function ctrlBtn(x, y, r, on, pulse) {
+    const g = pulse ? 3 + Math.sin(pulse * 6) * 3 : 0;
+    ctx.fillStyle = on ? 'rgba(244,239,216,0.75)' : 'rgba(244,239,216,0.32)'; ctx.strokeStyle = '#F4EFD8'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(x, y, r + g, 0, 7); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = on ? '#3F6B3A' : '#F4EFD8'; ctx.lineWidth = 6; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  }
+  function drawControls(now) {
+    const mv = moveInput(), y = VH - 50;
+    [[50, -1], [138, 1]].forEach(b => {
+      ctrlBtn(b[0], y, 34, mv === b[1], b[1] === 1 && S.lv === 0 && !S.moved ? now : 0);
+      ctx.beginPath(); ctx.moveTo(b[0] - 8 * b[1], y - 13); ctx.lineTo(b[0] + 7 * b[1], y); ctx.lineTo(b[0] - 8 * b[1], y + 13); ctx.stroke();
+    });
+    const jx = VW - 64, jy = VH - 58;
+    ctrlBtn(jx, jy, 40, S.holding, S.blocked ? now : 0);
+    ctx.beginPath(); ctx.moveTo(jx, jy + 14); ctx.lineTo(jx, jy - 13); ctx.moveTo(jx - 12, jy - 2); ctx.lineTo(jx, jy - 15); ctx.lineTo(jx + 12, jy - 2); ctx.stroke();
   }
 
   function rrect(x, y, w, h, r) {
@@ -606,9 +703,9 @@
         Cards.drawAnimal(ctx, i, r.x + 4, r.y + (r.h - aw * 0.6) / 2, aw);
       } else {
         ctx.fillStyle = 'rgba(138,127,112,0.85)'; rrect(r.x, r.y, r.w, r.h, 8); ctx.fill();
-        Cards.drawAnimal(ctx, i, r.x + 8, r.y + 12, r.w - 16, '#6F665A'); // só a sombra do animal
+        Cards.drawAnimal(ctx, i, r.x + 8, r.y + 8, r.w - 16, '#6F665A'); // só a sombra do animal
         const have = save.bones[i] || [];
-        for (let k = 0; k < 3; k++) Art.drawBone(ctx, r.x + r.w / 2 - 22 + k * 22, r.y + r.h - 16, 19, have[k] ? 1 : 0.25);
+        for (let k = 0; k < 3; k++) Art.drawBone(ctx, r.x + r.w / 2 - 20 + k * 20, r.y + r.h - 12, 17, have[k] ? 1 : 0.25);
       }
     }
     const m = cornerBtn(); disc(m, '#F4EFD8'); iconMap(m, '#3F6B3A');
@@ -683,14 +780,7 @@
       const m = cornerBtn(); disc(m, '#F4EFD8'); iconMap(m, '#3F6B3A');
       return;
     }
-    // dica de "toque para pular": na primeira fase até o primeiro pulo, e sempre que ficar preso numa pedra
-    if (S.mode === 'play' && ((S.lv === 0 && !S.jumped && S.x > 380) || S.blocked)) {
-      const x = VW - 78, y = VH - 78, r = 30 + Math.sin(now * 6) * 4;
-      ctx.fillStyle = 'rgba(244,239,216,0.35)'; ctx.strokeStyle = '#F4EFD8'; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); ctx.stroke();
-      ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-      ctx.beginPath(); ctx.moveTo(x, y + 12); ctx.lineTo(x, y - 12); ctx.moveTo(x - 10, y - 2); ctx.lineTo(x, y - 13); ctx.lineTo(x + 10, y - 2); ctx.stroke();
-    }
+    if (S.mode === 'play') drawControls(now);
     if (S.mode === 'done') {
       for (let i = 0; i < 3; i++) {
         const appear = Math.max(0, Math.min(1, (S.doneT - i * 0.3) * 4));
@@ -731,5 +821,5 @@
   requestAnimationFrame(frame);
 
   // usado só para testes automáticos
-  window.DinoTest = { state: () => S, save: () => save, openCard: openCard, thumbRect: thumbRect, level: () => L, update: update, press: press, release: release, reset: reset, levelBtn: levelBtn, doneBtns: doneBtns };
+  window.DinoTest = { hold: d => { test.move = d; }, jump: startJump, state: () => S, save: () => save, openCard: openCard, thumbRect: thumbRect, level: () => L, update: update, press: press, release: release, reset: reset, levelBtn: levelBtn, doneBtns: doneBtns };
 })();

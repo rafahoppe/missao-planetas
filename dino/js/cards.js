@@ -1,4 +1,4 @@
-/* Cartas do Volta ao Ninho: uma por fase, liberada ao juntar os 3 ossos daquela fase.
+/* Cartas do Volta ao Ninho: uma por fase (na mesma ordem das fases), liberada ao juntar os 3 ossos daquela fase.
    Cada animal é desenhado numa caixa de 200 x 120, olhando para a direita, com o chão em y = 110.
    Desenho: ['f', cor, caminho] preenche · ['s', cor, espessura, caminho] traça · ['e', x, y] olho.
    len = comprimento em metros (no pteranodonte, a largura das asas abertas).
@@ -90,7 +90,89 @@ const Cards = (() => {
       ['f', '#DDD3A0', 'M40 56 Q76 60 98 62 Q118 56 132 42 Q120 50 104 52 Q76 56 40 54Z'],
       ['f', '#9C8A3F', 'M84 54 Q100 58 98 72 L90 86 L98 104 L110 106 L110 110 L90 110 L82 88 L78 72Z M116 52 L122 64 L128 66 L127 69 L119 68 L111 56Z'],
       ['s', '#6B5E28', 3, 'M22 49 L26 54 M38 48 L42 53 M54 47 L58 52 M72 46 L75 52 M90 43 L92 49 M106 42 L107 48 M120 32 L124 36'],
-      ['e', 146, 21] ] }
+      ['e', 146, 21] ] },
+    // ---- fases 12 a 21 ----
+    { name: 'Microraptor', fact: 'Era pequeno como um corvo e tinha quatro asas: duas nos braços e duas nas pernas.', len: 0.8, food: 'carne', place: 'terra', art: [
+      ['f', '#232830', 'M70 56 Q88 60 84 76 L78 88 L84 104 L96 106 L96 110 L78 110 L70 90 L66 74Z'],
+      ['f', '#4C5A7A', 'M0 40 L22 47 L22 57 L0 64 L8 52Z M70 72 L50 98 L66 102 L84 84Z'],
+      ['f', '#2E3440', 'M2 50 Q40 46 70 48 Q96 40 112 44 Q124 38 130 24 Q136 12 150 12 L176 18 L178 24 L156 28 Q146 30 142 38 Q138 54 122 62 Q100 70 76 62 Q40 58 2 54Z'],
+      ['f', '#2E3440', 'M84 56 Q104 60 100 76 L92 88 L100 104 L114 106 L114 110 L92 110 L84 90 L78 74Z'],
+      ['f', '#4C5A7A', 'M118 50 L140 72 L116 86 L94 82 L106 60Z M86 74 L68 100 L84 104 L100 86Z'],
+      ['s', '#8FA3C8', 2, 'M102 80 L112 62 M112 82 L122 64 M124 78 L130 64 M76 98 L88 80 M84 100 L94 84'],
+      ['s', '#232830', 3, 'M134 16 L128 7 M141 13 L139 4'],
+      ['e', 154, 19] ] },
+    { name: 'Paquicefalossauro', fact: 'O topo da cabeça era um osso grosso e duro, como um capacete.', len: 4.5, food: 'planta', place: 'terra', art: [
+      ['f', '#75512A', 'M66 58 Q86 62 84 78 L76 90 L82 106 L96 106 L96 110 L74 110 L66 92 L62 76Z'],
+      ['f', '#A0703C', 'M2 56 Q40 48 68 44 Q92 36 110 40 Q122 34 128 22 Q132 12 144 12 L166 18 Q172 20 170 26 L150 28 Q140 30 138 38 Q136 54 120 62 Q98 72 74 66 Q40 62 2 60Z'],
+      ['f', '#E0C9A0', 'M40 60 Q76 68 98 70 Q120 62 136 44 Q122 54 106 58 Q76 62 40 58Z'],
+      ['f', '#A0703C', 'M80 58 Q100 62 98 78 L90 90 L96 106 L110 106 L110 110 L88 110 L80 92 L76 76Z M118 56 L122 72 L129 74 L128 78 L119 77 L112 60Z'],
+      ['f', '#D9B27A', 'M126 20 Q130 0 150 4 Q160 8 162 16 Q146 10 128 24Z'],
+      ['f', '#75512A', 'M124 22 a3 3 0 1 0 6 0 a3 3 0 1 0 -6 0Z M120 28 a2.5 2.5 0 1 0 5 0 a2.5 2.5 0 1 0 -5 0Z M163 17 a2 2 0 1 0 4 0 a2 2 0 1 0 -4 0Z'],
+      ['e', 150, 19] ] },
+    { name: 'Iguanodonte', fact: 'Tinha um espinho no lugar do polegar, em cada mão.', len: 10, food: 'planta', place: 'terra', art: [
+      ['f', '#46603A', 'M66 58 Q86 62 84 78 L76 90 L82 106 L96 106 L96 110 L74 110 L66 92 L62 76Z'],
+      ['f', '#5F7F4F', 'M2 56 Q40 48 68 44 Q92 36 110 40 Q122 34 128 22 Q132 12 144 12 L166 18 Q172 20 170 26 L150 28 Q140 30 138 38 Q136 54 120 62 Q98 72 74 66 Q40 62 2 60Z'],
+      ['f', '#CFD9B4', 'M40 60 Q76 68 98 70 Q120 62 136 44 Q122 54 106 58 Q76 62 40 58Z'],
+      ['f', '#5F7F4F', 'M80 58 Q100 62 98 78 L90 90 L96 106 L110 106 L110 110 L88 110 L80 92 L76 76Z M118 56 L124 80 L132 82 L131 86 L122 86 L112 60Z'],
+      ['f', '#E9E1CC', 'M126 80 L130 64 L132 82Z'],
+      ['s', '#46603A', 3, 'M24 52 L28 58 M40 49 L44 56 M56 46 L60 53 M74 42 L77 49 M92 39 L94 46 M108 39 L109 45'],
+      ['e', 150, 19] ] },
+    { name: 'Carnotauro', fact: 'Tinha dois chifres em cima dos olhos e bracinhos bem pequenos.', len: 8, food: 'carne', place: 'terra', art: [
+      ['f', '#66332A', 'M62 60 Q86 62 84 80 L74 92 L82 106 L98 106 L98 110 L74 110 L64 94 L58 78Z'],
+      ['f', '#E9E1CC', 'M138 9 L136 0 L146 6Z M149 8 L151 0 L157 9Z'],
+      ['f', '#8C4A3A', 'M2 50 Q36 44 64 42 Q90 34 108 36 Q118 30 122 20 Q126 6 144 6 L172 10 Q180 12 180 20 L178 30 L150 34 Q140 36 138 44 Q136 60 118 68 Q96 78 72 70 Q36 62 2 54Z'],
+      ['f', '#D9B79A', 'M36 60 Q72 70 96 74 Q120 66 136 48 Q122 58 104 62 Q72 64 36 58Z'],
+      ['f', '#8C4A3A', 'M78 60 Q102 62 100 80 L90 92 L98 106 L114 106 L114 110 L90 110 L80 94 L74 78Z M120 58 L124 63 L128 63 L127 66 L122 66 L117 61Z'],
+      ['s', '#4A2620', 1.5, 'M150 26 L179 22'],
+      ['f', '#66332A', 'M30 46 a4 3 0 1 0 8 0 a4 3 0 1 0 -8 0Z M54 42 a4 3 0 1 0 8 0 a4 3 0 1 0 -8 0Z M78 38 a4 3 0 1 0 8 0 a4 3 0 1 0 -8 0Z M100 38 a3 3 0 1 0 6 0 a3 3 0 1 0 -6 0Z'],
+      ['e', 148, 15] ] },
+    { name: 'Maiassaura', fact: 'O nome dela quer dizer boa mãe lagarto, porque cuidava dos filhotes no ninho.', len: 9, food: 'planta', place: 'terra', art: [
+      ['f', '#5C6642', 'M66 58 Q86 62 84 78 L76 90 L82 106 L96 106 L96 110 L74 110 L66 92 L62 76Z'],
+      ['f', '#7F8B5A', 'M2 56 Q40 48 68 44 Q92 36 110 40 Q122 34 128 22 Q132 12 144 12 L166 18 Q172 20 170 26 L150 28 Q140 30 138 38 Q136 54 120 62 Q98 72 74 66 Q40 62 2 60Z'],
+      ['f', '#D6D4A8', 'M40 60 Q76 68 98 70 Q120 62 136 44 Q122 54 106 58 Q76 62 40 58Z'],
+      ['f', '#7F8B5A', 'M80 58 Q100 62 98 78 L90 90 L96 106 L110 106 L110 110 L88 110 L80 92 L76 76Z M118 56 L122 80 L130 82 L129 86 L120 86 L112 60Z'],
+      ['f', '#A9743A', 'M146 106 a25 8 0 1 0 50 0 a25 8 0 1 0 -50 0Z'],
+      ['f', '#E9E1CC', 'M154 98 a6 8 0 1 0 12 0 a6 8 0 1 0 -12 0Z M166 97 a6 8 0 1 0 12 0 a6 8 0 1 0 -12 0Z M178 99 a6 8 0 1 0 12 0 a6 8 0 1 0 -12 0Z'],
+      ['s', '#C98A4B', 5, 'M148 108 Q171 116 194 108'],
+      ['e', 150, 19] ] },
+    { name: 'Dilofossauro', fact: 'Tinha duas cristas finas no alto da cabeça.', len: 6.5, food: 'carne', place: 'terra', art: [
+      ['f', '#42655A', 'M71 54 Q87 58 85 72 L77 86 L85 104 L97 106 L97 110 L77 110 L69 88 L65 72Z'],
+      ['f', '#D9703C', 'M124 24 Q128 4 146 8 L160 18 Q144 12 126 28Z'],
+      ['f', '#5F8C7A', 'M2 52 Q40 48 72 48 Q96 42 110 44 Q120 38 126 26 Q130 16 142 16 L164 20 L165 25 L146 28 Q138 30 136 38 Q134 52 120 58 Q100 66 78 60 Q40 58 2 55Z'],
+      ['f', '#F0996B', 'M128 24 Q134 10 148 12 L156 18 Q144 14 130 26Z'],
+      ['f', '#CFDCC6', 'M40 56 Q76 60 98 62 Q118 56 132 42 Q120 50 104 52 Q76 56 40 54Z'],
+      ['f', '#5F8C7A', 'M84 54 Q100 58 98 72 L90 86 L98 104 L110 106 L110 110 L90 110 L82 88 L78 72Z M116 52 L122 64 L128 66 L127 69 L119 68 L111 56Z'],
+      ['e', 146, 21] ] },
+    { name: 'Mosassauro', fact: 'Não era um dinossauro: era um lagarto gigante que vivia no mar, maior que um ônibus.', len: 13, food: 'peixe', place: 'mar', art: [
+      ['f', '#2F4854', 'M66 78 Q58 98 44 104 Q62 102 80 82Z M124 78 Q124 96 136 104 Q138 90 136 76Z'],
+      ['f', '#3F5F6F', 'M4 60 Q10 44 22 56 Q50 60 80 56 Q110 50 136 54 Q160 56 176 60 L196 64 Q198 68 194 70 L172 74 Q150 82 120 82 Q80 84 50 76 Q30 72 20 78 Q10 90 2 84 Q12 74 12 66Z'],
+      ['f', '#B7CDD0', 'M40 74 Q80 84 120 82 Q150 80 172 74 Q150 76 120 76 Q80 78 40 72Z'],
+      ['s', '#2F4854', 1.5, 'M170 68 L195 67'],
+      ['f', '#F4EFD8', 'M174 68 L176 72 L178 68Z M181 68 L183 72 L185 68Z M188 67 L190 71 L192 67Z'],
+      ['s', '#2F4854', 3, 'M40 58 L44 64 M60 57 L64 63 M82 54 L86 60 M104 52 L108 58 M126 53 L130 59'],
+      ['e', 166, 62] ] },
+    { name: 'Quetzalcoatlus', fact: 'Não era um dinossauro: era o maior réptil voador. No chão, era alto como uma girafa.', len: 9, food: 'carne', place: 'terra', art: [
+      ['f', '#8C6A44', 'M82 68 L76 108 L84 108 L92 72Z M100 58 L78 28 L86 26 L110 54Z'],
+      ['f', '#C9603C', 'M126 12 L112 0 L132 10Z'],
+      ['f', '#B08B5B', 'M70 62 Q84 50 104 54 Q112 40 120 22 Q124 10 136 10 L198 20 L140 24 Q132 26 130 34 Q126 52 116 64 Q100 74 80 72 Q72 70 70 62Z'],
+      ['f', '#D9C9A0', 'M140 15 L198 20 L140 24Z'],
+      ['f', '#B08B5B', 'M106 60 L116 108 L123 108 L120 84 L128 58Z'],
+      ['f', '#8C6A44', 'M70 62 Q60 60 54 66 Q62 68 72 68Z'],
+      ['e', 136, 15] ] },
+    { name: 'Terizinossauro', fact: 'Tinha as maiores garras de todos os dinossauros, mais compridas que o seu braço, e comia plantas.', len: 10, food: 'planta', place: 'terra', art: [
+      ['f', '#6A5C44', 'M66 58 Q86 62 84 78 L76 90 L82 106 L96 106 L96 110 L74 110 L66 92 L62 76Z'],
+      ['f', '#8C7A5A', 'M6 60 Q40 50 68 44 Q92 36 108 40 Q118 30 124 16 Q128 6 138 6 L156 10 Q160 12 158 17 L144 19 Q136 20 134 28 Q134 50 122 64 Q100 78 74 70 Q40 64 6 63Z'],
+      ['f', '#D6C8A0', 'M40 62 Q76 72 98 74 Q120 66 132 46 Q122 58 106 62 Q76 66 40 60Z'],
+      ['f', '#8C7A5A', 'M80 58 Q100 62 98 78 L90 90 L96 106 L110 106 L110 110 L88 110 L80 92 L76 76Z M114 54 L120 78 L128 80 L126 84 L116 82 L108 58Z'],
+      ['f', '#E9E1CC', 'M118 80 L128 104 L124 82Z M122 80 L138 102 L130 80Z M126 78 L148 96 L134 76Z'],
+      ['s', '#6A5C44', 3, 'M2 58 L10 62 M2 64 L10 62 M30 52 L34 58 M50 48 L54 54 M70 43 L73 50 M90 40 L92 46'],
+      ['e', 144, 12] ] },
+    { name: 'Argentinossauro', fact: 'Foi um dos maiores animais que já andaram na Terra, comprido como três ônibus em fila.', len: 33, food: 'planta', place: 'terra', art: [
+      ['f', '#665D4C', 'M88 88 L90 110 L100 110 L100 88Z M132 80 L134 110 L144 110 L142 74Z'],
+      ['f', '#8A7F6A', 'M0 80 Q30 70 56 66 Q84 54 112 58 Q136 50 160 34 Q172 26 186 28 Q194 30 194 36 Q188 40 180 40 Q160 50 144 66 Q138 76 130 82 L130 110 L116 110 L114 88 Q96 92 80 88 L80 110 L66 110 L62 84 Q34 82 0 84Z'],
+      ['f', '#C9C0A4', 'M62 84 Q96 92 114 88 Q130 82 142 68 Q126 78 110 80 Q90 84 62 80Z'],
+      ['s', '#665D4C', 2, 'M60 66 Q90 58 114 60 M70 74 Q96 68 120 70'],
+      ['e', 186, 33] ] }
   ];
 
   // Path2D é criado só quando a carta é desenhada pela primeira vez

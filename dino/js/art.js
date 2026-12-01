@@ -36,13 +36,13 @@ const Art = (() => {
     ctx.restore();
   }
 
-  /* x = centro dos pés, feetY = altura dos pés. o: { phase, run, air, eyesClosed } */
+  /* x = centro dos pés, feetY = altura dos pés. o: { phase, run, air, eyesClosed, flip } (flip = olhando para a esquerda) */
   function drawBaby(ctx, x, feetY, s, o) {
     o = o || {};
     const swing = o.air ? 0.55 : (o.run ? Math.sin(o.phase) * 0.5 : 0);
     const bob = o.run && !o.air ? Math.abs(Math.sin(o.phase)) * 2 : 0;
     ctx.save();
-    ctx.translate(x, feetY); ctx.scale(s, s);
+    ctx.translate(x, feetY); ctx.scale(o.flip ? -s : s, s);
     if (o.air) ctx.rotate(-0.16);
     ctx.translate(-62, -97 - bob);
     ctx.lineCap = 'round';
@@ -166,5 +166,30 @@ const Art = (() => {
     ctx.restore();
   }
 
-  return { drawBug, drawBaby, drawAdult, drawEgg, drawBone, drawFern, drawPine, drawStar, drawHeart };
+  /* Folha-trampolim no chão; squash (0 a 1) amassa a folha logo depois do pulo */
+  function drawPad(ctx, x, w, groundY, squash) {
+    const cx = x + w / 2, h = 14 - 7 * (squash || 0);
+    ctx.fillStyle = '#5E4A2E'; ctx.fillRect(cx - 4, groundY - h, 8, h);
+    ctx.fillStyle = '#C9603C'; ctx.beginPath(); ctx.ellipse(cx, groundY - h, w / 2 + 5, 8 - 3 * (squash || 0), 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#F1D9B0';
+    [[-12, -2, 3.5], [2, -4, 3], [13, -1, 2.5]].forEach(d => { ctx.beginPath(); ctx.ellipse(cx + d[0], groundY - h + d[1], d[2], d[2] * 0.6, 0, 0, 7); ctx.fill(); });
+  }
+
+  /* Pterossauro pequeno batendo asas, centrado em (x, y); dir = 1 olha para a direita */
+  function drawFlyer(ctx, x, y, dir, t) {
+    const flap = Math.sin(t * 9) * 9;
+    ctx.save();
+    ctx.translate(x, y); ctx.scale(dir, 1);
+    ctx.fillStyle = '#8C6A44';
+    ctx.beginPath(); ctx.moveTo(-4, 0); ctx.lineTo(-26, -8 - flap); ctx.lineTo(-10, 4); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#B08B5B';
+    ctx.beginPath(); ctx.ellipse(0, 2, 11, 5, 0, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(2, 0); ctx.lineTo(-18, -12 - flap); ctx.lineTo(-4, 5); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#C9603C'; ctx.beginPath(); ctx.moveTo(8, -2); ctx.lineTo(0, -10); ctx.lineTo(12, -4); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#D9C9A0'; ctx.beginPath(); ctx.moveTo(9, -1); ctx.lineTo(27, 3); ctx.lineTo(9, 5); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#1E1A14'; ctx.beginPath(); ctx.arc(10, 0, 1.5, 0, 7); ctx.fill();
+    ctx.restore();
+  }
+
+  return { drawPad, drawFlyer, drawBug, drawBaby, drawAdult, drawEgg, drawBone, drawFern, drawPine, drawStar, drawHeart };
 })();

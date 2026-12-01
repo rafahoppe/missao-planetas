@@ -10,8 +10,10 @@
      l   tronco suspenso  s   escada de dois troncos
      b   bichinho andando (encostar nele empurra o filhote para trás)
      h   osso no alto (pulo cheio)
+     T   folha-trampolim: joga o filhote bem alto, sozinha
+     p   pterossauro pequeno voando baixo: aqui é melhor NÃO pular
      _   trecho livre para respirar
-   Um * depois de l ou s põe um osso em cima (l*, s*). Cada fase tem exatamente 3 ossos. */
+   Um * depois de l, s ou T põe um osso (l*, s*, T*). Cada fase tem exatamente 3 ossos. */
 'use strict';
 const Levels = (() => {
   const SPECS = [
@@ -28,12 +30,24 @@ const Levels = (() => {
     // Mundo 3 — costa ao anoitecer (um pouco mais rápido)
     { theme: 'costa', speed: 142, map: 'e1 R G b i4 l* R b G s R i3 b h G R s* b g e2' },
     { theme: 'costa', speed: 142, map: 'e1 b G R i5 s* b R G l b i3 R h G b s R i2 l* e2' },
-    { theme: 'costa', speed: 142, map: 'e2 i3 b R G s* b i4 R l* G b R i5 h b G R s b g e3' }
+    { theme: 'costa', speed: 142, map: 'e2 i3 b R G s* b i4 R l* G b R i5 h b G R s b g e3' },
+    // Mundo 4 — deserto (trampolins e pterossauros)
+    { theme: 'deserto', speed: 142, map: 'e1 T r g p l* b G T* R i2 h p g s e2' },
+    { theme: 'deserto', speed: 142, map: 'e1 p R G b T* i3 l p r s* G b T h g e2' },
+    { theme: 'deserto', speed: 142, map: 'e2 i3 T b p R l* G T* p i2 b s R g h e1' },
+    { theme: 'deserto', speed: 142, map: 'e1 b p G R T* i4 p s* b R G T l p h g e2' },
+    { theme: 'deserto', speed: 142, map: 'e1 R p i3 b T* G l* p R b i4 T s* G p e2' },
+    // Mundo 5 — vulcão (lava no lugar da água)
+    { theme: 'vulcao', speed: 146, map: 'e1 G T p R b i3 s* p G T* R b l p h i2 e2' },
+    { theme: 'vulcao', speed: 146, map: 'e2 p i4 R T* b G p l* R i3 b T p s G h e1' },
+    { theme: 'vulcao', speed: 146, map: 'e1 b G p T R i5 s* b p G T* R l* p b i2 e2' },
+    { theme: 'vulcao', speed: 146, map: 'e1 T* p R G b i4 p l R T b G s* p i3 h b e2' },
+    { theme: 'vulcao', speed: 146, map: 'e2 p G R T* b i5 p s* R G T b p l* i4 R T G b e3' }
   ];
   const MAX_EGGS = 20; // o ninho conta em voz alta até 20
 
   function build(spec, idx) {
-    const L = { theme: spec.theme, speed: spec.speed, ground: [], rocks: [], logs: [], eggs: [], bones: [], bugs: [] };
+    const L = { theme: spec.theme, speed: spec.speed, ground: [], rocks: [], logs: [], eggs: [], bones: [], bugs: [], pads: [], flyers: [] };
     let x = 0, segStart = -300;
     const egg = (ex, up, easy) => L.eggs.push([ex, up, !!easy]); // easy = dá para pegar sem subir em tronco
     const gap = (lead, w, tail) => {
@@ -64,6 +78,11 @@ const Levels = (() => {
           if (bone) L.bones.push([x + 270, 162]); else egg(x + 255, 160);
           x += 390; break;
         case 'h': L.bones.push([x + 80, 108]); x += 170; break;
+        case 'T':
+          L.pads.push({ x: x + 80, w: 40 });
+          if (bone) L.bones.push([x + 150, 190]); else egg(x + 150, 185, true);
+          x += 330; break;
+        case 'p': L.flyers.push({ x0: x + 90, x1: x + 190 }); egg(x + 110, 30, true); egg(x + 170, 30, true); x += 290; break;
         case 'b': L.bugs.push({ x0: x + 100, x1: x + 200 }); egg(x + 150, 82, true); x += 290; break;
         default: throw new Error('trecho desconhecido: ' + tok);
       }
