@@ -1,5 +1,5 @@
 /* Deixa o jogo funcionar sem internet: tenta a rede primeiro e, se falhar, usa a cópia guardada. */
-var CACHE = 'jogos-do-arthur-v7';
+var CACHE = 'jogos-do-arthur-v8';
 var FILES = [
   './', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png',
   'planetas/', 'planetas/index.html', 'planetas/css/style.css',
