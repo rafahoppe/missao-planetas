@@ -1,0 +1,663 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#22313A">
+<title>Frutas do Arthur</title>
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../icons/icon-192.png">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #22313A; overflow: hidden; overscroll-behavior: none; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #F4EFD8;
+    -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; touch-action: none;
+  }
+  #app {
+    position: fixed; inset: 0; display: grid; gap: 8px;
+    padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+    grid-template: "hud" auto "board" 1fr "ladder" auto / 1fr;
+  }
+  #hud { grid-area: hud; display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; }
+  #ladder { grid-area: ladder; display: flex; align-items: center; justify-content: center; gap: 2px; background: #16222B; border-radius: 999px; padding: 4px 10px; justify-self: center; max-width: 100%; }
+  #ladder canvas { width: clamp(22px, 8vw, 38px); height: clamp(22px, 8vw, 38px); opacity: .28; filter: grayscale(.7); transition: opacity .3s, filter .3s, transform .3s; }
+  #ladder canvas.made { opacity: 1; filter: none; }
+  #ladder canvas.new { transform: scale(1.5); }
+  @media (orientation: landscape) {
+    #app { grid-template: "hud board ladder" 1fr / auto 1fr auto; column-gap: 16px; }
+    #hud { flex-direction: column; }
+    #stars { flex-direction: column; padding: 14px 6px !important; }
+    #ladder { flex-direction: column-reverse; padding: 8px 4px; align-self: center; }
+    #ladder canvas { width: clamp(18px, 7.4vh, 34px); height: clamp(18px, 7.4vh, 34px); }
+  }
+
+  #next { width: 54px; height: 54px; flex: none; border-radius: 16px; background: #16222B; border: 3px solid #5D727D; }
+  #stars { display: flex; gap: 8px; background: #16222B; border-radius: 999px; padding: 6px 14px 6px 10px; }
+  .star { position: relative; width: 38px; height: 38px; }
+  .star canvas { width: 100%; height: 100%; display: block; opacity: .45; transition: opacity .3s; }
+  .star svg { position: absolute; right: -7px; bottom: -4px; width: 22px; height: 22px; opacity: .25; filter: grayscale(1); transition: opacity .3s, filter .3s; }
+  .star.full canvas { opacity: 1; }
+  .star.full svg { opacity: 1; filter: none; }
+  .star.full { animation: pop .5s; }
+  @keyframes pop { 40% { transform: scale(1.5) rotate(-12deg); } }
+  #mute, #home { width: 46px; height: 46px; border-radius: 50%; border: 3px solid #5D727D; background: #16222B; padding: 9px; display: block; flex: none; }
+  #home svg, #mute svg { width: 100%; height: 100%; display: block; }
+  #mute.off .wave { display: none; }
+  #mute:not(.off) .cross { display: none; }
+  #total { display: flex; align-items: center; gap: 8px; background: #16222B; border-radius: 999px; padding: 6px 20px 6px 12px; font-size: 30px; font-weight: 800; }
+  #total svg { width: 36px; height: 36px; }
+
+  #boardWrap { grid-area: board; position: relative; min-width: 0; min-height: 0; }
+  #board { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); border-radius: 18px; border: 4px solid #F4EFD8; touch-action: none; }
+
+  .overlay {
+    position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4vmin;
+    background: rgba(18, 26, 32, .88); z-index: 5; overflow: hidden;
+  }
+  .overlay[hidden] { display: none; }
+  .title { display: flex; flex-wrap: wrap; justify-content: center; gap: 1.2vmin; max-width: 92vw; }
+  .title span {
+    width: 11vmin; height: 11vmin; max-width: 68px; max-height: 68px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    font-size: min(7vmin, 42px); font-weight: 800; color: #fff; box-shadow: inset 0 -0.9vmin 0 rgba(0, 0, 0, .22);
+    animation: bob 1.6s ease-in-out infinite;
+  }
+  .title i { flex-basis: 100%; height: 0; }
+  @keyframes bob { 50% { transform: translateY(-1.4vmin); } }
+  .play {
+    width: 32vmin; height: 32vmin; max-width: 190px; max-height: 190px; border-radius: 50%; border: 6px solid #F4EFD8; background: #3DDC84;
+    padding: 6vmin; box-shadow: 0 10px 0 rgba(0, 0, 0, .35); animation: pulse 1.2s ease-in-out infinite;
+  }
+  .play svg { width: 100%; height: 100%; display: block; }
+  @keyframes pulse { 50% { transform: scale(1.08); } }
+  #winFruit { width: 30vmin; height: 30vmin; max-width: 190px; max-height: 190px; animation: bob 1.2s ease-in-out infinite; }
+  .bigstars { display: flex; gap: 2vmin; }
+  .bigstars svg { width: 18vmin; height: 18vmin; max-width: 120px; max-height: 120px; animation: starIn .6s backwards; }
+  .bigstars svg:nth-child(2) { animation-delay: .25s; transform: translateY(-3vmin); }
+  .bigstars svg:nth-child(3) { animation-delay: .5s; }
+  @keyframes starIn { from { transform: scale(0) rotate(-180deg); opacity: 0; } }
+  .confetti { position: absolute; top: -20px; width: 14px; height: 14px; border-radius: 50%; animation: fall linear infinite; }
+  @keyframes fall { to { transform: translateY(110vh) rotate(720deg); } }
+  @media (orientation: landscape) {
+    #win { flex-direction: row; gap: 5vmin; }
+    .play { width: 26vmin; height: 26vmin; padding: 5vmin; }
+  }
+
+  /* Painel dos pais (é a única parte com texto de verdade) */
+  #btnParents { position: absolute; top: max(12px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); width: 48px; height: 48px; border-radius: 50%; border: 3px solid #5D727D; background: #16222B; padding: 9px; }
+  #btnParents svg { width: 100%; height: 100%; display: block; }
+  #modal { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(8, 13, 17, .8); z-index: 6; padding: 12px; }
+  #modal.open { display: flex; }
+  .sheet { background: #12222E; color: #F4EFD8; border: 3px solid #F4EFD8; border-radius: 20px; padding: 16px 20px; width: min(480px, 100%); max-height: 100%; overflow: auto; touch-action: pan-y; }
+  .sheet h2 { margin: 0 0 10px; font-size: 20px; }
+  .sheet table { width: 100%; border-collapse: collapse; font-size: 15px; margin-bottom: 12px; }
+  .sheet td { padding: 6px 6px 6px 0; border-top: 1px solid #243846; }
+  .sheet tr:first-child td { border-top: 0; }
+  .sheet td.n { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .gateQ { font-size: 26px; font-weight: 800; margin: 6px 0 14px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .tbtn { flex: 1 1 auto; font: inherit; font-size: 15px; font-weight: 700; color: #F4EFD8; background: #243846; border: 2px solid #3B4A57; border-radius: 12px; padding: 10px 14px; min-height: 44px; }
+  .tbtn.on { background: #2F6FD6; border-color: #FFFFFF; }
+  .tbtn.danger { background: #8E2F22; border-color: #E5533D; }
+  .note { font-size: 13px; color: #B9C6CC; margin: 8px 0 0; }
+</style>
+</head>
+<body>
+
+<div id="app">
+  <div id="hud">
+    <a id="home" href="../" aria-label="Voltar para os jogos"><svg viewBox="0 0 24 24"><path d="M3 11.5L12 4l9 7.5V20h-6v-5H9v5H3z" fill="#F4EFD8" stroke="#F4EFD8" stroke-width="1.5" stroke-linejoin="round"/></svg></a>
+    <canvas id="next" aria-label="Próxima fruta"></canvas>
+    <div id="stars" aria-label="Estrelas"></div>
+    <button id="mute" aria-label="Som">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#F4EFD8" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 9h3l5-4v14l-5-4H4z" fill="#F4EFD8"/>
+        <path class="wave" d="M16 9c1.5 1.5 1.5 4.5 0 6M18.5 6.5c3 3 3 8 0 11"/>
+        <path class="cross" d="M16 9l5 6M21 9l-5 6"/>
+      </svg>
+    </button>
+  </div>
+
+  <div id="boardWrap"><canvas id="board"></canvas></div>
+
+  <div id="ladder" aria-label="Ordem das frutas"></div>
+</div>
+
+<div class="overlay" id="start">
+  <button id="btnParents" aria-label="Painel dos pais"><svg viewBox="0 0 24 24" fill="none" stroke="#F4EFD8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20v-1a6 6 0 0 1 12 0v1M16.5 11a2.5 2.5 0 1 0 0-5M21 20v-1a5 5 0 0 0-3.5-4.8"/></svg></button>
+  <div class="title" id="title"></div>
+  <div id="total" aria-label="Estrelas ganhas"><svg viewBox="0 0 24 24"><polygon points="12,1 15,9 23,9 17,14 19,22 12,17 5,22 7,14 1,9 9,9" fill="#F2B705"/></svg><span id="totalN">0</span></div>
+  <button class="play" id="go" aria-label="Jogar"><svg viewBox="0 0 24 24"><path d="M8 5l12 7-12 7z" fill="#fff" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/></svg></button>
+</div>
+
+<div class="overlay" id="win" hidden>
+  <canvas id="winFruit"></canvas>
+  <div class="bigstars">
+    <svg viewBox="0 0 24 24"><polygon points="12,1 15,9 23,9 17,14 19,22 12,17 5,22 7,14 1,9 9,9" fill="#F2B705" stroke="#fff" stroke-width=".8" stroke-linejoin="round"/></svg>
+    <svg viewBox="0 0 24 24"><polygon points="12,1 15,9 23,9 17,14 19,22 12,17 5,22 7,14 1,9 9,9" fill="#F2B705" stroke="#fff" stroke-width=".8" stroke-linejoin="round"/></svg>
+    <svg viewBox="0 0 24 24"><polygon points="12,1 15,9 23,9 17,14 19,22 12,17 5,22 7,14 1,9 9,9" fill="#F2B705" stroke="#fff" stroke-width=".8" stroke-linejoin="round"/></svg>
+  </div>
+  <button class="play" id="again" aria-label="Próxima rodada"><svg viewBox="0 0 24 24"><path d="M8 5l12 7-12 7z" fill="#fff" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/></svg></button>
+</div>
+
+<div id="modal"></div>
+
+<script>
+'use strict';
+/* Frutas do Arthur.
+   Solta frutas na caixa; duas iguais que se encostam viram a fruta seguinte, até chegar na melancia.
+   Não existe "perdeu": se a pilha passa da linha, tudo estoura e a rodada segue. */
+
+var W = 360, H = 560;             // tamanho da caixa em unidades do jogo (a tela só muda a escala)
+var LINE = 92, HOLD_Y = 46;       // linha do limite e altura em que a fruta fica esperando
+var G = 1500, STEP = 1 / 180, ITER = 4;
+var OVER_S = 2.4;                 // segundos com fruta acima da linha até estourar tudo
+var TAU = Math.PI * 2;
+
+/* A ordem das frutas, da menor para a maior. r = raio; col = cor dos respingos. */
+var FR = [
+  { n: 'jabuticaba', r: 14, col: '#6B3FA0' },
+  { n: 'morango',    r: 19, col: '#E63946' },
+  { n: 'limão',      r: 25, col: '#8CCB2E' },
+  { n: 'laranja',    r: 31, col: '#F9A03F' },
+  { n: 'maçã',       r: 38, col: '#E5383B' },
+  { n: 'manga',      r: 46, col: '#FFC53D' },
+  { n: 'coco',       r: 55, col: '#8B5A2B' },
+  { n: 'abacaxi',    r: 65, col: '#F4C430' },
+  { n: 'melão',      r: 76, col: '#F6E27A' },
+  { n: 'melancia',   r: 88, col: '#3FA34D' }
+];
+var MAX = FR.length - 1;
+var STAR_AT = [5, 7, 9];          // manga, abacaxi e melancia valem uma estrela cada
+var DROPS = [0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 3, 3];   // só as quatro menores caem da mão
+var BG = [['#1C4E63', '#12303F'], ['#3B2A63', '#221741'], ['#1D5A46', '#0F3329'], ['#6A3B2A', '#3D2016'], ['#2C3E7A', '#161F45']];
+
+var canvas = document.getElementById('board'), ctx = canvas.getContext('2d');
+var scale = 1, dpr = 1, sprites = [];
+
+var state = 'start';              // start | play | winning | win
+var bodies = [], parts = [], merges = [];
+var held = null, nextLvl = 0, aimX = W / 2, holdWait = 0;
+var round = 0, maxLvl = -1, stars = 0, overT = 0, winT = 0, flash = 0;
+
+/* ---------- progresso guardado no aparelho ---------- */
+var SAVE_KEY = 'frutas-do-arthur-v1', save = { stars: [] };
+try { var sv = JSON.parse(localStorage.getItem(SAVE_KEY)); if (sv && Array.isArray(sv.stars)) save = sv; } catch (e) { /* começa do zero */ }
+function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* armazenamento indisponível */ } }
+function totalStars() { return save.stars.reduce(function (a, b) { return a + (b || 0); }, 0); }
+round = save.stars.filter(function (n) { return n >= 3; }).length;   // continua da rodada em que parou
+/* Guarda também as frutas que estão na caixa, para continuar depois de fechar o jogo. */
+function stash() {
+  if (state === 'play') { save.board = bodies.map(function (b) { return [b.lvl, Math.round(b.x), Math.round(b.y)]; }); save.max = maxLvl; }
+  else { save.board = null; save.max = -1; }
+  persist();
+}
+document.addEventListener('visibilitychange', function () { if (document.hidden) stash(); });
+window.addEventListener('pagehide', stash);
+
+/* ---------- som (sintetizado, sem arquivos) ---------- */
+var ac = null, muted = false;
+function tone(f, d, type, v, when) {
+  if (!ac || muted) return;
+  var t = ac.currentTime + (when || 0), o = ac.createOscillator(), g = ac.createGain();
+  o.type = type || 'sine'; o.frequency.value = f;
+  g.gain.setValueAtTime(v || 0.12, t); g.gain.exponentialRampToValueAtTime(0.001, t + d);
+  o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + d + 0.02);
+}
+var SCALE = [392, 440, 494, 587, 659, 784, 880, 988, 1175, 1319];
+var sfx = {
+  drop: function () { tone(330, 0.08, 'triangle', 0.09); },
+  merge: function (l) { tone(SCALE[l], 0.16, 'triangle', 0.15); tone(SCALE[l] * 1.5, 0.22, 'sine', 0.1, 0.06); },
+  star: function () { tone(1047, 0.15, 'sine', 0.15, 0.15); tone(1568, 0.3, 'sine', 0.15, 0.27); },
+  pop: function () { for (var i = 0; i < 7; i++) tone(700 - i * 70, 0.08, 'square', 0.05, i * 0.04); },
+  win: function () { [523, 659, 784, 1047, 784, 1047, 1319].forEach(function (f, i) { tone(f, 0.25, 'triangle', 0.15, i * 0.12); }); }
+};
+
+/* ---------- música de fundo (melodia própria, sintetizada) ---------- */
+var NOTE = { C3: 130.81, D3: 146.83, E3: 164.81, G3: 196, B3: 246.94, D4: 293.66, E4: 329.63, 'F#4': 369.99, G4: 392, A4: 440, B4: 493.88,
+  C5: 523.25, D5: 587.33, E5: 659.25, 'F#5': 739.99, G5: 783.99, A5: 880 };
+// 8 compassos de 8 tempos curtos; "-" é pausa.
+var MELODY = ('G4 B4 D5 B4 G4 - D5 - ' + 'E5 - D5 B4 G4 - - - ' + 'C5 E5 G5 E5 C5 - E5 - ' + 'D5 - B4 - A4 - - - ' +
+  'G4 B4 D5 G5 D5 B4 G4 - ' + 'E5 G5 E5 C5 A4 - C5 - ' + 'D5 F#5 A5 F#5 D5 - A4 - ' + 'G4 - B4 - G4 - - -').split(' ');
+var CHORDS = [['G3', 'B3', 'D4'], ['E3', 'G4', 'B4'], ['C3', 'E4', 'G4'], ['D3', 'F#4', 'A4'], ['G3', 'B3', 'D4'], ['C3', 'E4', 'G4'], ['D3', 'F#4', 'A4'], ['G3', 'B3', 'D4']];
+var BEAT = 0.26;
+var music = { timer: null, next: 0, step: 0, gain: null };
+function mnote(freq, t, dur, type, vol) {
+  var o = ac.createOscillator(), g = ac.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, t);
+  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); g.connect(music.gain); o.start(t); o.stop(t + dur + 0.05);
+}
+function musicTick() {
+  while (music.next < ac.currentTime + 0.4) {
+    var i = music.step, t = music.next, ch = CHORDS[Math.floor(i / 8)];
+    if (MELODY[i] !== '-') mnote(NOTE[MELODY[i]], t, BEAT * 1.6, 'triangle', 0.04);
+    if (i % 8 === 0) { mnote(NOTE[ch[1]], t, BEAT * 7, 'sine', 0.014); mnote(NOTE[ch[2]], t, BEAT * 7, 'sine', 0.014); }
+    if (i % 4 === 0) mnote(NOTE[ch[0]] * (i % 8 ? 1.5 : 1), t, BEAT * 2.5, 'sine', 0.05);
+    music.next += BEAT; music.step = (i + 1) % MELODY.length;
+  }
+}
+/* Liga ou desliga conforme o botão de som, a preferência dos pais e se o jogo está visível. */
+function syncMusic() {
+  var want = !!ac && !muted && save.music !== false && !document.hidden && state !== 'start';
+  try {
+    if (want && !music.timer) {
+      if (!music.gain) { music.gain = ac.createGain(); music.gain.connect(ac.destination); }
+      music.gain.gain.cancelScheduledValues(ac.currentTime); music.gain.gain.setValueAtTime(1, ac.currentTime);
+      music.next = ac.currentTime + 0.08; music.timer = setInterval(musicTick, 100);
+    } else if (!want && music.timer) {
+      clearInterval(music.timer); music.timer = null;
+      music.gain.gain.setTargetAtTime(0, ac.currentTime, 0.05);
+    }
+  } catch (e) { /* sem áudio */ }
+}
+document.addEventListener('visibilitychange', syncMusic);
+
+/* ---------- desenho das frutas ---------- */
+function leaf(c, x, y, len, ang, col) {
+  c.save(); c.translate(x, y); c.rotate(ang);
+  c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(len * 0.5, -len * 0.5, len, 0); c.quadraticCurveTo(len * 0.5, len * 0.5, 0, 0);
+  c.fillStyle = col; c.fill(); c.restore();
+}
+function stem(c, r, col) {
+  c.beginPath(); c.moveTo(0, -r * 0.86); c.quadraticCurveTo(r * 0.02, -r * 1.08, r * 0.14, -r * 1.2);
+  c.lineWidth = Math.max(1.5, r * 0.1); c.lineCap = 'round'; c.strokeStyle = col; c.stroke();
+}
+function ball(c, r, c1, c2, edge, linear) {
+  var lw = Math.max(1.2, r * 0.07), g;
+  if (linear) { g = c.createLinearGradient(-r, r, r, -r); g.addColorStop(0.15, c1); g.addColorStop(0.9, c2); }
+  else { g = c.createRadialGradient(-r * 0.35, -r * 0.4, r * 0.1, 0, 0, r); g.addColorStop(0, c1); g.addColorStop(1, c2); }
+  c.beginPath(); c.arc(0, 0, r - lw / 2, 0, TAU); c.fillStyle = g; c.fill();
+  c.lineWidth = lw; c.strokeStyle = edge; c.stroke();
+}
+function inside(c, r, fn) { c.save(); c.beginPath(); c.arc(0, 0, r * 0.93, 0, TAU); c.clip(); fn(); c.restore(); }
+function face(c, r, dark) {
+  var ink = '#1B1B2A';
+  c.fillStyle = 'rgba(255,120,140,.4)';
+  c.beginPath(); c.arc(-r * 0.56, r * 0.24, r * 0.11, 0, TAU); c.arc(r * 0.56, r * 0.24, r * 0.11, 0, TAU); c.fill();
+  [-1, 1].forEach(function (s) {
+    c.fillStyle = '#fff'; c.beginPath(); c.arc(s * r * 0.31, -r * 0.06, r * 0.17, 0, TAU); c.fill();
+    c.fillStyle = ink; c.beginPath(); c.arc(s * r * 0.31 + r * 0.03, -r * 0.04, r * 0.095, 0, TAU); c.fill();
+    c.fillStyle = '#fff'; c.beginPath(); c.arc(s * r * 0.31 + r * 0.06, -r * 0.08, r * 0.035, 0, TAU); c.fill();
+  });
+  c.beginPath(); c.arc(0, r * 0.2, r * 0.2, Math.PI * 0.12, Math.PI * 0.88);
+  c.lineWidth = Math.max(1.2, r * 0.07); c.lineCap = 'round'; c.strokeStyle = dark ? '#FFF6E0' : ink; c.stroke();
+}
+function shine(c, r) {
+  c.save(); c.translate(-r * 0.42, -r * 0.55); c.rotate(-0.7);
+  c.beginPath(); c.ellipse(0, 0, r * 0.24, r * 0.1, 0, 0, TAU); c.fillStyle = 'rgba(255,255,255,.4)'; c.fill(); c.restore();
+}
+/* Desenha a fruta do nível l, com raio r, centrada na origem. */
+function drawFruit(c, l, r) {
+  var i, a, green = '#3FA34D', dgreen = '#2B7A3A', brown = '#6B4423';
+  switch (l) {
+    case 0: // jabuticaba
+      ball(c, r, '#8A5BB0', '#2E1640', '#1E0E2B');
+      c.fillStyle = '#D9B98A'; c.beginPath();
+      for (i = 0; i < 10; i++) { a = -Math.PI / 2 + i * Math.PI / 5; var q = r * (i % 2 ? 0.1 : 0.24); c.lineTo(Math.cos(a) * q, -r * 0.82 + Math.sin(a) * q); }
+      c.fill(); break;
+    case 1: // morango
+      ball(c, r, '#FF7B7B', '#D7263D', '#9E1B2C');
+      c.fillStyle = '#FFE08A';
+      [[-0.62, -0.3], [0.62, -0.3], [-0.72, 0.5], [0.72, 0.5], [-0.3, 0.68], [0.3, 0.68], [0, -0.42], [-0.4, 0.44], [0.4, 0.44], [0, 0.82]].forEach(function (p) {
+        c.beginPath(); c.ellipse(p[0] * r, p[1] * r, r * 0.05, r * 0.08, 0, 0, TAU); c.fill();
+      });
+      for (i = -2; i <= 2; i++) leaf(c, 0, -r * 0.98, r * 0.62, Math.PI / 2 + i * 0.62, i % 2 ? dgreen : green);
+      break;
+    case 2: // limão
+      leaf(c, r * 0.05, -r * 0.9, r * 0.7, -0.5, dgreen);
+      ball(c, r, '#C9EE5E', '#5FA81E', '#3D7A12');
+      c.fillStyle = '#3D7A12'; c.beginPath(); c.arc(0, -r * 0.88, r * 0.09, 0, TAU); c.fill();
+      break;
+    case 3: // laranja
+      leaf(c, 0, -r * 0.9, r * 0.75, -0.45, green);
+      ball(c, r, '#FFC759', '#F58A07', '#B85F00');
+      c.fillStyle = 'rgba(160,80,0,.28)';
+      for (i = 0; i < 16; i++) { a = i * 2.4; var d = r * (0.5 + 0.35 * ((i * 7) % 5) / 5); c.beginPath(); c.arc(Math.cos(a) * d, Math.sin(a) * d * 0.9 + r * 0.1, r * 0.03, 0, TAU); c.fill(); }
+      c.fillStyle = dgreen; c.beginPath(); c.arc(0, -r * 0.88, r * 0.08, 0, TAU); c.fill();
+      break;
+    case 4: // maçã
+      stem(c, r, brown); leaf(c, r * 0.1, -r * 1.02, r * 0.6, -0.3, green);
+      ball(c, r, '#FF8A7A', '#C81D25', '#8A1016');
+      c.fillStyle = 'rgba(100,10,15,.45)'; c.beginPath(); c.ellipse(0, -r * 0.84, r * 0.2, r * 0.06, 0, 0, TAU); c.fill();
+      break;
+    case 5: // manga
+      stem(c, r, brown);
+      ball(c, r, '#FFD84A', '#F0544F', '#B5551D', true);
+      break;
+    case 6: // coco
+      ball(c, r, '#B58048', '#6B4423', '#3F2714');
+      inside(c, r, function () {
+        c.strokeStyle = 'rgba(50,28,12,.45)'; c.lineWidth = Math.max(1, r * 0.03); c.lineCap = 'round';
+        for (i = 0; i < 22; i++) {
+          a = i * 1.9; var d1 = r * (0.62 + 0.3 * ((i * 5) % 4) / 4), x = Math.cos(a) * d1, y = Math.sin(a) * d1;
+          c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + r * 0.05, y + r * 0.07, x + r * 0.02, y + r * 0.16); c.stroke();
+        }
+      });
+      c.fillStyle = '#3F2714';
+      [[0, -0.8], [-0.14, -0.66], [0.14, -0.66]].forEach(function (p) { c.beginPath(); c.arc(p[0] * r, p[1] * r, r * 0.055, 0, TAU); c.fill(); });
+      break;
+    case 7: // abacaxi
+      for (i = -2; i <= 2; i++) leaf(c, i * r * 0.07, -r * 0.82, r * (0.62 - Math.abs(i) * 0.08), -Math.PI / 2 + i * 0.42, i % 2 ? green : dgreen);
+      ball(c, r, '#FFE06B', '#E0A100', '#9A6B00');
+      inside(c, r, function () {
+        c.strokeStyle = 'rgba(150,95,0,.5)'; c.lineWidth = Math.max(1, r * 0.035);
+        for (i = -6; i <= 6; i++) {
+          c.beginPath(); c.moveTo(i * r * 0.36 - r, -r); c.lineTo(i * r * 0.36 + r, r); c.stroke();
+          c.beginPath(); c.moveTo(i * r * 0.36 + r, -r); c.lineTo(i * r * 0.36 - r, r); c.stroke();
+        }
+      });
+      break;
+    case 8: // melão amarelo
+      c.fillStyle = '#8A7A2A'; c.beginPath(); c.arc(0, -r * 0.92, r * 0.1, 0, TAU); c.fill();
+      ball(c, r, '#FFF7B8', '#F2D43D', '#B89A1A');
+      inside(c, r, function () {
+        c.strokeStyle = 'rgba(170,135,20,.4)'; c.lineWidth = Math.max(1, r * 0.03);
+        [0.28, 0.6, 0.86].forEach(function (k) { c.beginPath(); c.ellipse(0, 0, r * k, r * 0.96, 0, 0, TAU); c.stroke(); });
+      });
+      break;
+    default: // melancia
+      c.strokeStyle = dgreen; c.lineWidth = Math.max(1.5, r * 0.06); c.lineCap = 'round';
+      c.beginPath(); c.moveTo(0, -r * 0.9); c.bezierCurveTo(r * 0.02, -r * 1.2, r * 0.3, -r * 1.02, r * 0.2, -r * 1.22); c.stroke();
+      ball(c, r, '#74CF5A', '#2E8B34', '#1C5A22');
+      inside(c, r, function () {
+        c.fillStyle = 'rgba(16,70,28,.75)';
+        [-0.78, -0.4, 0, 0.4, 0.78].forEach(function (k) {
+          c.beginPath(); c.moveTo(0, -r);
+          for (i = 0; i <= 12; i++) { var yy = -r + i * r / 6, bow = Math.sqrt(Math.max(0, 1 - (yy / r) * (yy / r))); c.lineTo(k * r * bow + (i % 2 ? 1 : -1) * r * 0.045 + r * 0.06 * bow, yy); }
+          for (i = 12; i >= 0; i--) { var y2 = -r + i * r / 6, b2 = Math.sqrt(Math.max(0, 1 - (y2 / r) * (y2 / r))); c.lineTo(k * r * b2 + (i % 2 ? -1 : 1) * r * 0.045 - r * 0.06 * b2, y2); }
+          c.fill();
+        });
+      });
+  }
+  shine(c, r);
+  face(c, r, l === 0 || l === 6 || l === 9);
+}
+/* Cada fruta é desenhada uma vez numa imagem; no jogo é só copiar e girar. */
+function buildSprites() {
+  var s = scale * dpr;
+  sprites = FR.map(function (f, l) {
+    var cv = document.createElement('canvas'), size = Math.ceil(3 * f.r * s);
+    cv.width = cv.height = size;
+    var c = cv.getContext('2d'); c.translate(size / 2, size / 2); c.scale(s, s); drawFruit(c, l, f.r);
+    return cv;
+  });
+}
+/* Fruta pequena para os mostradores (próxima fruta, estrelas, fila de frutas). */
+function mini(cv, l, px) {
+  var k = Math.min(3, (window.devicePixelRatio || 1) * 1.5);
+  cv.width = cv.height = Math.round(px * k);
+  var c = cv.getContext('2d'); c.setTransform(k, 0, 0, k, px * k / 2, px * k * 0.56); drawFruit(c, l, px / 3);
+}
+
+/* ---------- regras ---------- */
+function body(lvl, x, y) { var R = FR[lvl].r; return { lvl: lvl, R: R, r: R, x: x, y: y, px: x, py: y, vx: 0, vy: 0, ang: 0, w: 0, age: 0, touch: 0, nx: 0, ny: -1, o: null, dead: false }; }
+function pick() { return DROPS[Math.floor(Math.random() * DROPS.length)]; }
+function burst(x, y, col, n, power) {
+  for (var i = 0; i < n; i++) {
+    var a = Math.random() * TAU, v = power * (0.4 + Math.random() * 0.6);
+    parts.push({ x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - power * 0.3, life: 0.5 + Math.random() * 0.4, t: 0, col: col, s: 2.5 + Math.random() * 4 });
+  }
+}
+function startRound(keep) {
+  bodies = []; parts = []; merges = []; maxLvl = -1; overT = 0; winT = 0; held = null; holdWait = 0.2; aimX = W / 2;
+  if (keep && Array.isArray(save.board)) {
+    save.board.forEach(function (q) { if (FR[q[0]] && q[0] < MAX) bodies.push(body(q[0], q[1], q[2])); });
+    maxLvl = Math.min(MAX - 1, save.max == null ? -1 : save.max);
+  }
+  nextLvl = pick(); state = 'play'; showNext(); showProgress(true);
+}
+function reached(l) {
+  if (l <= maxLvl) return;
+  maxLvl = l; showProgress(false);
+  if (l === MAX) { save.melons = (save.melons || 0) + 1; state = 'winning'; winT = 1.8; held = null; }
+}
+function drop() {
+  if (state !== 'play' || !held) return;
+  var b = body(held.lvl, aimX, HOLD_Y); b.w = (Math.random() - 0.5) * 2;
+  bodies.push(b); held = null; holdWait = 0.5; sfx.drop();
+}
+function popAll() {
+  bodies.forEach(function (b) { burst(b.x, b.y, FR[b.lvl].col, 8, 220); });
+  bodies = []; overT = 0; flash = 1; sfx.pop();
+}
+
+/* Um passo curto da física: gravidade, depois desencosta as frutas umas das outras e das paredes. */
+function step(h) {
+  var i, j, it, a, b, n = bodies.length, dx, dy, rr, d2, d, nx, ny, ov, ma, mb, wa;
+  for (i = 0; i < n; i++) {
+    a = bodies[i]; a.age += h;
+    if (a.r < a.R) a.r = Math.min(a.R, a.r + a.R * 2.2 * h);
+    a.vy += G * h; a.px = a.x; a.py = a.y; a.x += a.vx * h; a.y += a.vy * h; a.touch = 0; a.o = null;
+  }
+  for (it = 0; it < ITER; it++) {
+    for (i = 0; i < n; i++) {
+      a = bodies[i]; if (a.dead) continue;
+      for (j = i + 1; j < n; j++) {
+        b = bodies[j]; if (b.dead) continue;
+        dx = b.x - a.x; dy = b.y - a.y; rr = a.r + b.r; d2 = dx * dx + dy * dy;
+        if (d2 >= rr * rr) continue;
+        if (a.lvl === b.lvl && a.lvl < MAX) { a.dead = b.dead = true; merges.push([a, b]); break; }
+        d = Math.sqrt(d2);
+        if (d < 0.001) { nx = 0; ny = 1; d = 0; } else { nx = dx / d; ny = dy / d; }
+        ov = rr - d; ma = a.r * a.r; mb = b.r * b.r; wa = mb / (ma + mb);
+        a.x -= nx * ov * wa; a.y -= ny * ov * wa; b.x += nx * ov * (1 - wa); b.y += ny * ov * (1 - wa);
+        a.touch = b.touch = 1; a.nx = -nx; a.ny = -ny; a.o = b; b.nx = nx; b.ny = ny; b.o = a;
+      }
+      if (a.dead) continue;
+      if (a.x < a.r) { a.x = a.r; a.touch = 1; } else if (a.x > W - a.r) { a.x = W - a.r; a.touch = 1; }
+      if (a.y > H - a.r) { a.y = H - a.r; a.touch = 1; a.nx = 0; a.ny = -1; a.o = null; }
+    }
+  }
+  var over = false;
+  for (i = 0; i < n; i++) {
+    a = bodies[i]; if (a.dead) continue;
+    a.vx = (a.x - a.px) / h; a.vy = (a.y - a.py) / h;
+    var damp = 1 - (a.touch ? 2.5 : 0.2) * h; a.vx *= damp; a.vy *= damp;
+    var sp = Math.sqrt(a.vx * a.vx + a.vy * a.vy); if (sp > 1300) { a.vx *= 1300 / sp; a.vy *= 1300 / sp; }
+  }
+  for (i = 0; i < n; i++) {
+    a = bodies[i]; if (a.dead) continue;
+    if (a.touch) {   // rola conforme desliza em quem está encostada
+      var rvx = a.vx - (a.o ? a.o.vx : 0), rvy = a.vy - (a.o ? a.o.vy : 0);
+      a.w += ((rvx * -a.ny + rvy * a.nx) / a.r - a.w) * Math.min(1, 12 * h);
+    } else a.w *= 1 - 0.4 * h;
+    a.ang += a.w * h;
+    if (a.age > 1.2 && a.y - a.r < LINE) over = true;
+  }
+  if (merges.length) {
+    bodies = bodies.filter(function (q) { return !q.dead; });
+    merges.forEach(function (m) {
+      var p = m[0], q = m[1], l = p.lvl + 1, nb = body(l, (p.x + q.x) / 2, (p.y + q.y) / 2);
+      nb.r = Math.max(p.r, nb.R * 0.6); nb.vx = (p.vx + q.vx) / 2; nb.vy = (p.vy + q.vy) / 2; nb.ang = p.ang; nb.w = (p.w + q.w) / 2;
+      nb.age = Math.min(p.age, q.age);
+      nb.x = Math.max(nb.R, Math.min(W - nb.R, nb.x)); nb.y = Math.min(H - nb.R, nb.y);
+      bodies.push(nb); burst(nb.x, nb.y, FR[l].col, 10 + l * 2, 160 + l * 22); sfx.merge(l);
+      save.merges = (save.merges || 0) + 1; reached(l);
+    });
+    merges = [];
+  }
+  if (state === 'play') {
+    overT = over ? overT + h : Math.max(0, overT - h * 2);
+    if (overT > OVER_S) popAll();
+  }
+}
+
+/* ---------- mostradores ---------- */
+var starsEl = document.getElementById('stars'), ladderEl = document.getElementById('ladder'), nextCv = document.getElementById('next');
+var STAR_SVG = '<svg viewBox="0 0 24 24"><polygon points="12,1 15,9 23,9 17,14 19,22 12,17 5,22 7,14 1,9 9,9" fill="#F2B705" stroke="#16222B" stroke-width="1.2" stroke-linejoin="round"/></svg>';
+STAR_AT.forEach(function (l) {
+  starsEl.insertAdjacentHTML('beforeend', '<div class="star"><canvas></canvas>' + STAR_SVG + '</div>');
+  mini(starsEl.lastChild.firstChild, l, 44);
+});
+FR.forEach(function (f, l) { var cv = document.createElement('canvas'); ladderEl.appendChild(cv); mini(cv, l, 38); });
+function showNext() { mini(nextCv, nextLvl, 54); }
+function showProgress(quiet) {
+  var n = STAR_AT.filter(function (l) { return l <= maxLvl; }).length;
+  [].forEach.call(ladderEl.children, function (cv, l) {
+    var was = cv.classList.contains('made'); cv.classList.toggle('made', l <= maxLvl);
+    if (!quiet && !was && l <= maxLvl) { cv.classList.add('new'); setTimeout(function () { cv.classList.remove('new'); }, 500); }
+  });
+  [].forEach.call(starsEl.children, function (el, i) { el.classList.toggle('full', i < n); });
+  if (n > stars && !quiet) sfx.star();
+  stars = n;
+  if (n > (save.stars[round] || 0)) { save.stars[round] = n; persist(); }
+}
+
+/* ---------- desenho ---------- */
+function drawBody(b) {
+  var sp = sprites[b.lvl], d = 3 * b.r;
+  ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.ang); ctx.drawImage(sp, -d / 2, -d / 2, d, d); ctx.restore();
+}
+function draw() {
+  var s = scale * dpr, bg = BG[round % BG.length], i;
+  ctx.setTransform(s, 0, 0, s, 0, 0);
+  var g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, bg[0]); g.addColorStop(1, bg[1]);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = 'rgba(255,255,255,.07)'; ctx.fillRect(0, 0, W, LINE);
+  // linha do limite: pisca em vermelho quando a pilha está alta demais
+  var warn = overT > 0.35, blink = warn && Math.floor(performance.now() / 180) % 2 === 0;
+  ctx.setLineDash([10, 8]); ctx.lineWidth = warn ? 4 : 2.5;
+  ctx.strokeStyle = warn ? (blink ? '#FF5A5F' : '#FFD23F') : 'rgba(244,239,216,.45)';
+  ctx.beginPath(); ctx.moveTo(0, LINE); ctx.lineTo(W, LINE); ctx.stroke(); ctx.setLineDash([]);
+  if (warn) { ctx.fillStyle = 'rgba(255,90,95,' + (0.12 * Math.min(1, overT / OVER_S)).toFixed(3) + ')'; ctx.fillRect(0, 0, W, H); }
+
+  if (held && state === 'play') {   // risco mostrando onde a fruta vai cair
+    ctx.setLineDash([4, 10]); ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.strokeStyle = 'rgba(255,255,255,.3)';
+    ctx.beginPath(); ctx.moveTo(aimX, HOLD_Y + FR[held.lvl].r + 6); ctx.lineTo(aimX, H); ctx.stroke(); ctx.setLineDash([]);
+  }
+  for (i = 0; i < bodies.length; i++) drawBody(bodies[i]);
+  if (held && state === 'play') {
+    var k = Math.min(1, held.t / 0.15), d = 3 * FR[held.lvl].r * k;
+    ctx.drawImage(sprites[held.lvl], aimX - d / 2, HOLD_Y - d / 2, d, d);
+  }
+  for (i = 0; i < parts.length; i++) {
+    var p = parts[i]; ctx.globalAlpha = Math.max(0, 1 - p.t / p.life); ctx.fillStyle = p.col;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.s, 0, TAU); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  if (flash > 0) { ctx.fillStyle = 'rgba(255,255,255,' + (flash * 0.5).toFixed(3) + ')'; ctx.fillRect(0, 0, W, H); }
+}
+
+var last = 0, acc = 0;
+function frame(t) {
+  var dt = Math.min(0.034, (t - last) / 1000 || 0); last = t;
+  if (state === 'play' || state === 'winning') {
+    acc += dt; while (acc >= STEP) { step(STEP); acc -= STEP; }
+    if (state === 'play') {
+      if (held) held.t += dt;
+      else if ((holdWait -= dt) <= 0) {
+        held = { lvl: nextLvl, t: 0 }; nextLvl = pick(); showNext();
+        aimX = Math.max(FR[held.lvl].r, Math.min(W - FR[held.lvl].r, aimX));
+      }
+    } else if ((winT -= dt) <= 0) { state = 'win'; stash(); showWin(); }
+  }
+  for (var i = parts.length - 1; i >= 0; i--) {
+    var p = parts[i]; p.t += dt; p.vy += 700 * dt; p.x += p.vx * dt; p.y += p.vy * dt;
+    if (p.t >= p.life) parts.splice(i, 1);
+  }
+  if (flash > 0) flash = Math.max(0, flash - dt * 2.5);
+  draw(); requestAnimationFrame(frame);
+}
+
+function resize() {
+  var wrap = document.getElementById('boardWrap');
+  dpr = Math.min(3, window.devicePixelRatio || 1);
+  scale = Math.max(0.2, Math.min((wrap.clientWidth - 8) / W, (wrap.clientHeight - 8) / H));
+  canvas.style.width = Math.floor(W * scale) + 'px'; canvas.style.height = Math.floor(H * scale) + 'px';
+  canvas.width = Math.round(W * scale * dpr); canvas.height = Math.round(H * scale * dpr);
+  buildSprites();
+}
+new ResizeObserver(resize).observe(document.getElementById('boardWrap'));
+resize(); requestAnimationFrame(frame);
+
+/* ---------- controles: arrasta o dedo para mirar, solta o dedo para a fruta cair ---------- */
+var aiming = false;
+function aim(e) {
+  var rect = canvas.getBoundingClientRect(), r = held ? FR[held.lvl].r : 14;
+  aimX = Math.max(r, Math.min(W - r, (e.clientX - rect.left) / rect.width * W));
+}
+canvas.addEventListener('pointerdown', function (e) { if (state !== 'play') return; try { canvas.setPointerCapture(e.pointerId); } catch (x) { /* segue sem captura */ } aiming = true; aim(e); });
+canvas.addEventListener('pointermove', function (e) { if (aiming || e.pointerType === 'mouse') aim(e); });
+canvas.addEventListener('pointerup', function (e) { if (!aiming) return; aiming = false; aim(e); drop(); });
+canvas.addEventListener('pointercancel', function () { aiming = false; });
+window.addEventListener('keydown', function (e) {
+  var r = held ? FR[held.lvl].r : 14;
+  if (e.key === 'ArrowLeft') aimX = Math.max(r, aimX - 14);
+  else if (e.key === 'ArrowRight') aimX = Math.min(W - r, aimX + 14);
+  else if (e.key === ' ' || e.key === 'ArrowDown') drop();
+  else return;
+  e.preventDefault();
+});
+
+var muteBtn = document.getElementById('mute');
+function syncMute() { muted = save.sound === false; muteBtn.classList.toggle('off', muted); syncMusic(); }
+muteBtn.addEventListener('click', function () { save.sound = muted; persist(); syncMute(); });
+syncMute();
+
+/* ---------- telas ---------- */
+var titleEl = document.getElementById('title'), tcols = ['#E63946', '#F58A07', '#3FA34D', '#8A5BB0', '#E0A100', '#C81D25', '#5FA81E'];
+'FRUTAS|DO|ARTHUR'.split('').forEach(function (ch, i) {
+  if (ch === '|') { titleEl.insertAdjacentHTML('beforeend', '<i></i>'); return; }
+  titleEl.insertAdjacentHTML('beforeend', '<span style="background:' + tcols[(i * 3) % tcols.length] + ';animation-delay:' + (i * 0.08) + 's">' + ch + '</span>');
+});
+function showTotal() { document.getElementById('totalN').textContent = totalStars(); }
+showTotal();
+function begin(keep) {
+  if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { ac = null; } }
+  if (ac && ac.state === 'suspended') ac.resume();
+  document.getElementById('start').hidden = true; document.getElementById('win').hidden = true;
+  startRound(keep); syncMusic();
+}
+document.getElementById('go').addEventListener('click', function () { begin(true); });
+document.getElementById('again').addEventListener('click', function () { round++; begin(false); });
+function showWin() {
+  var w = document.getElementById('win');
+  [].slice.call(w.querySelectorAll('.confetti')).forEach(function (n) { n.remove(); });
+  for (var i = 0; i < 36; i++) {
+    w.insertAdjacentHTML('afterbegin', '<div class="confetti" style="left:' + Math.random() * 100 + '%;background:' + tcols[i % tcols.length] +
+      ';animation-duration:' + (2 + Math.random() * 2.5) + 's;animation-delay:' + (-Math.random() * 4) + 's"></div>');
+  }
+  mini(document.getElementById('winFruit'), MAX, 190);
+  w.hidden = false; sfx.win();
+}
+
+/* ---------- painel dos pais ---------- */
+var modal = document.getElementById('modal'), gateAnswer = 0;
+function openModal(html) { modal.innerHTML = '<div class="sheet">' + html + '</div>'; modal.classList.add('open'); }
+function closeModal() { modal.classList.remove('open'); modal.innerHTML = ''; }
+function showGate() {
+  var a = 12 + Math.floor(Math.random() * 7), b = 6 + Math.floor(Math.random() * 4);
+  gateAnswer = a * b;
+  var opts = [gateAnswer, gateAnswer + 10, gateAnswer - b].sort(function () { return Math.random() - 0.5; });
+  openModal('<h2>Só para adultos</h2><div class="gateQ">Quanto é ' + a + ' × ' + b + '?</div><div class="row">' +
+    opts.map(function (o) { return '<button class="tbtn" data-act="gateAns" data-arg="' + o + '">' + o + '</button>'; }).join('') + '</div>');
+}
+function showParents(confirming) {
+  openModal('<h2>Painel dos pais</h2><table>' +
+    '<tr><td>Melancias feitas</td><td class="n">' + (save.melons || 0) + '</td></tr>' +
+    '<tr><td>Estrelas ganhas</td><td class="n">' + totalStars() + '</td></tr>' +
+    '<tr><td>Frutas juntadas</td><td class="n">' + (save.merges || 0) + '</td></tr></table>' +
+    (confirming
+      ? '<p class="note">Apagar as estrelas, as contagens e as frutas que estão na caixa? Não dá para desfazer.</p><div class="row"><button class="tbtn" data-act="parents">Cancelar</button><button class="tbtn danger" data-act="resetYes">Sim, apagar tudo</button></div>'
+      : '<div class="row"><button class="tbtn' + (muted ? '' : ' on') + '" data-act="sound">Som: ' + (muted ? 'desligado' : 'ligado') + '</button>' +
+        '<button class="tbtn' + (save.music !== false ? ' on' : '') + '" data-act="music">Música: ' + (save.music !== false ? 'ligada' : 'desligada') + '</button></div>' +
+        '<p class="note">Estrelas: uma na manga, uma no abacaxi e uma na melancia. Se as frutas passam da linha, todas estouram e a rodada continua.</p>' +
+        '<div class="row"><button class="tbtn danger" data-act="resetAsk">Zerar progresso</button><button class="tbtn" data-act="close">Fechar</button></div>'));
+}
+document.getElementById('btnParents').addEventListener('click', showGate);
+modal.addEventListener('click', function (e) {
+  var el = e.target.closest('[data-act]'); if (!el) return;
+  switch (el.dataset.act) {
+    case 'gateAns': if (+el.dataset.arg === gateAnswer) showParents(false); else closeModal(); break;
+    case 'parents': showParents(false); break;
+    case 'sound': save.sound = muted; persist(); syncMute(); showParents(false); break;
+    case 'music': save.music = save.music === false; persist(); syncMusic(); showParents(false); break;
+    case 'resetAsk': showParents(true); break;
+    case 'resetYes': save.stars = []; save.merges = 0; save.melons = 0; save.board = null; save.max = -1; round = 0; persist(); showTotal(); closeModal(); break;
+    case 'close': closeModal(); break;
+  }
+});
+</script>
+</body>
+</html>

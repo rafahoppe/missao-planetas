@@ -20,10 +20,10 @@
   h1 { margin: 4px 0 14px; font-size: clamp(30px, 7vmin, 46px); font-weight: 700; letter-spacing: 1px; display: flex; align-items: center; gap: 12px; }
   h1 svg { width: 1.1em; height: 1.1em; }
   #games { flex: 1; width: 100%; max-width: 980px; display: grid; gap: 16px; align-content: center; grid-template-columns: repeat(2, 1fr); }
-  @media (orientation: landscape) { #games { grid-template-columns: repeat(4, 1fr); } }
+  @media (orientation: landscape) { #games { grid-template-columns: repeat(5, 1fr); } }
   .card {
     position: relative; display: block; border-radius: 26px; overflow: hidden; aspect-ratio: 4 / 3; width: 100%;
-    max-height: 30vh; text-decoration: none; color: inherit; border: 4px solid #F4EFD8; transition: transform .12s;
+    max-height: 26vh; text-decoration: none; color: inherit; border: 4px solid #F4EFD8; transition: transform .12s;
   }
   @media (orientation: landscape) { .card { max-height: 70vh; } }
   .card:active { transform: scale(0.95); }
@@ -138,6 +138,31 @@
     <div class="stars"><svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="12,1 15,9 23,9 17,14 19,22 12,17 5,22 7,14 1,9 9,9" fill="#F2B705"/></svg><span id="starsBlocos">0</span></div>
   </a>
 
+  <!-- Frutas do Arthur (soltar e juntar frutas iguais) -->
+  <a class="card" href="frutas/" aria-label="Frutas do Arthur">
+    <svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <defs>
+        <clipPath id="frMel"><circle cx="150" cy="188" r="96"/></clipPath>
+        <g id="frFace"><circle cx="-10" cy="-2" r="6" fill="#fff"/><circle cx="10" cy="-2" r="6" fill="#fff"/><circle cx="-9" cy="-1" r="3.2" fill="#1B1B2A"/><circle cx="11" cy="-1" r="3.2" fill="#1B1B2A"/><path d="M-7 8q7 6 14 0" fill="none" stroke="#1B1B2A" stroke-width="2.6" stroke-linecap="round"/></g>
+      </defs>
+      <rect width="400" height="300" fill="#1C4E63"/>
+      <rect width="400" height="52" fill="#fff" fill-opacity=".07"/>
+      <path d="M0 52H400" stroke="#F4EFD8" stroke-opacity=".5" stroke-width="3" stroke-dasharray="12 9"/>
+      <circle cx="150" cy="188" r="96" fill="#2E8B34" stroke="#1C5A22" stroke-width="7"/>
+      <g clip-path="url(#frMel)" fill="#10461C" fill-opacity=".75"><path d="M70 90q-22 98 0 196h18q-22-98 0-196zM112 90q-12 98 0 196h18q-12-98 0-196zM170 90q12 98 0 196h18q12-98 0-196zM212 90q22 98 0 196h18q22-98 0-196z"/></g>
+      <use href="#frFace" transform="translate(150 184) scale(3)"/>
+      <path d="M306 176q14-22 34-14q-8 20-34 14z" fill="#3FA34D"/>
+      <circle cx="306" cy="228" r="56" fill="#F58A07" stroke="#B85F00" stroke-width="6"/>
+      <use href="#frFace" transform="translate(306 226) scale(1.8)"/>
+      <circle cx="290" cy="112" r="34" fill="#D7263D" stroke="#9E1B2C" stroke-width="5"/>
+      <path d="M290 80l-18-10 12 16zM290 80l18-10-12 16zM290 82l0-18 7 18z" fill="#3FA34D"/>
+      <use href="#frFace" transform="translate(290 112) scale(1.15)"/>
+      <circle cx="222" cy="28" r="20" fill="#3A1D52" stroke="#1E0E2B" stroke-width="4"/>
+      <use href="#frFace" transform="translate(222 28) scale(.7)"/>
+    </svg>
+    <div class="stars"><svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="12,1 15,9 23,9 17,14 19,22 12,17 5,22 7,14 1,9 9,9" fill="#F2B705"/></svg><span id="starsFrutas">0</span></div>
+  </a>
+
 </main>
 
 <script>
@@ -154,6 +179,7 @@ function refresh() {
   document.getElementById('starsDino').textContent = totalStars('volta-ao-ninho-v1');
   document.getElementById('starsPenalti').textContent = totalStars('penalti-do-arthur-v1');
   document.getElementById('starsBlocos').textContent = totalStars('blocos-do-arthur-v1');
+  document.getElementById('starsFrutas').textContent = totalStars('frutas-do-arthur-v1');
 }
 refresh();
 window.addEventListener('pageshow', refresh);

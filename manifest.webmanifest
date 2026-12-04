@@ -1,7 +1,7 @@
 {
   "name": "Jogos do Arthur",
   "short_name": "Arthur",
-  "description": "Tela inicial com os jogos do Arthur: Missão Planetas, o jogo dos dinossauros e o Pênalti do Arthur.",
+  "description": "Tela inicial com os jogos do Arthur: Missão Planetas, o jogo dos dinossauros, o Pênalti do Arthur, os Blocos do Arthur e as Frutas do Arthur.",
   "lang": "pt-BR",
   "start_url": "./",
   "scope": "./",
